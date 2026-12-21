@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Life</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M13.5 24h5q-.3 5-2.5 8-2.200-3-2.500-8z' fill='%2317130f'/%3E%3Cellipse cx='16' cy='17' rx='13.500' ry='8.500' fill='%238ccb2e'/%3E%3Cpath d='M10.500 6a5.500 5 0 0 1 11 0z' fill='%2317130f'/%3E%3Cpath d='M9.500 5.600h13v1.700h-13z' fill='%23c8262c'/%3E%3Ccircle cx='16' cy='1.300' r='1.300' fill='%23c8262c'/%3E%3Ccircle cx='8.500' cy='10' r='5.300' fill='%23ffb81c'/%3E%3Ccircle cx='23.500' cy='10' r='5.300' fill='%23ffb81c'/%3E%3Cellipse cx='8.500' cy='10' rx='3.600' ry='1.900'/%3E%3Cellipse cx='23.500' cy='10' rx='3.600' ry='1.900'/%3E%3Cpath d='M16 19.500C11 17.500 5.500 20 5 30c1.500-5.500 5-7.500 11-7.800 6 .3 9.500 2.300 11 7.800C26.500 20 21 17.500 16 19.500z' fill='%2317130f'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gochi+Hand&family=Lilita+One&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body class="title">
+<div id="game"></div>
+
+<div id="hud">
+  <div id="score">0</div>
+  <div id="best">best 0</div>
+  <div class="row"><span class="coin"></span><span id="coins">0</span></div>
+  <div id="world">ROADS</div>
+  <div class="meter"><i id="worldBar"></i></div>
+</div>
+<div id="map"><div class="screen"><div class="bar"><span id="mapTime">9:41</span><i class="cam"></i><svg viewBox="0 0 34 10" width="34" height="10" aria-hidden="true"><path d="M0 7h2v3H0zM3.5 5h2v5h-2zM7 3h2v7H7zM10.500 1h2v9h-2z"/><rect x="17.500" y="1.500" width="13" height="7.500" rx="2" fill="none" stroke="currentColor"/><path d="M19 3h4v4.500h-4zM31.500 4h1.500v2.500h-1.500z"/></svg></div><canvas id="mapCanvas"></canvas><div class="lbl"><img id="mapIcon" alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%232a1238'/%3E%3Cpath d='M4 10l7 3-1 3-6-2zM20 10l-7 3 1 3 6-2z' fill='%23ff2a1a'/%3E%3C/svg%3E"><div><b id="mapWho">Death</b><span id="mapGap"></span></div></div><i class="home"></i></div></div>
+<div id="push" role="status"><img id="pushIcon" alt=""><div><b id="pushWho">Death</b><i>now</i><p id="pushText"></p></div></div>
+<div id="buffs"></div>
+<div id="combo" hidden><div id="comboN">0 HITS</div><div id="comboX">x1</div><div class="bar"><i id="comboBar"></i></div></div>
+<div id="mission" hidden><b>Space mission: deliver the pizza</b><div class="meter"><i id="missionBar"></i></div><span id="missionHull"></span><small class="keyhint"><span><b>Arrows</b> steer</span><span><b>Space</b> hold to shoot</span></small></div>
+<div id="mini" hidden><b id="miniTitle"></b><div id="miniHud"></div><div class="meter"><i id="miniBar"></i></div><small id="miniKeys" class="keyhint"></small></div>
+<div id="flash"></div>
+<div id="warn" hidden>Death is right behind you</div>
+<div id="moves">
+  <div id="style">jog</div>
+  <div id="bars"><div><span>stamina</span><div id="stamina"><i></i></div></div><div><span>fury: hit anything to fill</span><div id="fury"><i></i></div></div></div>
+  <div class="keys keyhint">
+    <div class="mv" id="cdK"><b>K</b>kick</div>
+    <div class="mv" id="cdT"><b>T</b>tongue</div>
+    <div class="mv" id="cdS"><b>Shift</b>dash</div>
+    <div class="mv"><b>Space</b>jump</div>
+  </div>
+</div>
+<div id="popups"></div>
+<div id="speedlines"></div>
+<div id="eyelids"><i></i><i></i></div>
+<div id="vignette"></div>
+<div id="toast"></div>
+<div id="hint" class="keyhint"><button id="keysBtn">all keys</button><button id="musicBtn">music on</button><button id="soundBtn">sound on</button><button id="pauseBtn"><b>Esc</b> pause</button></div>
+
+<div id="legend" hidden>
+  <button id="keysClose" class="keyhint"><b>Esc</b> close</button>
+  <h2>Every key does something</h2>
+  <div id="legendList"></div>
+  <div id="capInfo"><span>Press any key, or point at one, to see what it does.</span></div>
+</div>
+
+<div id="overlay">
+  <h1>Life</h1>
+  <button id="play" class="keyhint"><b>Enter</b> play</button>
+  <button id="fear" class="keyhint" hidden></button>
+  <div class="how keyhint">
+    <span><b>Arrows</b>run</span><span><b>K</b>kick cars</span><span><b>Space</b>jump</span><span><b>T</b>tongue</span><span><b>Shift</b>dash</span><span><b>The rest</b>find out</span>
+  </div>
+</div>
+
+<div id="quiz" hidden>
+  <form id="sheet" role="dialog" aria-modal="true" aria-labelledby="quizQ">
+    <div class="top"><span>Name: <u>Frog</u></span><span>Date: <u id="quizDate"></u></span></div>
+    <h2 id="quizQ">1. What are you more afraid of?</h2>
+    <label><input type="radio" name="fear" value="death"><span class="opt">A<svg viewBox="0 0 80 70" aria-hidden="true"><path d="M44 6C20 3 6 18 8 38s22 28 42 24 26-26 18-42S38 2 22 12"/></svg></span>Death<svg class="doodle" viewBox="0 0 120 80" aria-hidden="true"><path d="M18 62c-14-2-13-20 1-21-3-15 15-22 24-12 6-15 29-13 32 2 13-6 26 5 20 16 13 3 10 17-3 16z"/><path class="red" d="M38 44l16 6-13 4zM80 44l-16 6 13 4z"/></svg></label>
+    <label><input type="radio" name="fear" value="taxes"><span class="opt">B<svg viewBox="0 0 80 70" aria-hidden="true"><path d="M44 6C20 3 6 18 8 38s22 28 42 24 26-26 18-42S38 2 22 12"/></svg></span>Taxes<svg class="doodle" viewBox="0 0 120 80" aria-hidden="true"><path d="M34 8l46 5-6 60-46-5zM42 22l28 3M41 32l28 3M40 42l16 2"/><path class="red" d="M58 48l34 6-3 16-34-6zM64 56l19 4"/></svg></label>
+    <button id="lock" disabled><b>Enter</b> Lock it in</button>
+    <div id="stamp" hidden>Locked in</div>
+  </form>
+</div>
+
+<div id="pause" hidden>
+  <h1>Paused</h1>
+  <button id="resume" class="keyhint"><b>Enter</b> carry on</button>
+</div>
+
+<div id="dead" hidden>
+  <h1 id="deadTitle">SPLAT</h1>
+  <div id="deadScore">0</div>
+  <div id="deadBest"></div>
+  <div class="stats"><span><b id="deadLanes">0</b>lanes</span><span><b id="deadCombo">0</b>best combo</span><span><b id="deadCoins">0</b>coins</span></div>
+  <button id="again" class="keyhint"><b>Space</b> go again</button>
+  <button id="menuBtn" class="keyhint"><b>Enter</b> main menu</button>
+  <p class="small keyhint"><span><b>R</b> rewind and pretend it never happened</span></p>
+</div>
+
+<div id="ad" hidden>
+  <div id="adTag"><b>AD BREAK</b>Your run is paused</div>
+  <div id="adSet"><div id="adPaper"></div><div id="adScreen"><div id="adBody"></div></div></div>
+  <div id="adTimer"></div>
+</div>
+
+<div id="work" hidden>
+  <div id="creep"></div>
+  <div id="workBox"><div class="title"><b id="workApp"></b><i></i><i></i><i></i></div><div id="workBody"></div><div class="sentTag">SENT</div></div>
+  <div id="boss" class="yell"><svg viewBox="0 0 120 130" aria-hidden="true"><path d="M8 130c2-30 20-40 52-40s50 10 52 40z" fill="#3b4252"/><path d="M48 92l12 14 12-14z" fill="#fff6dc"/><path d="M56 104h8l5 26H51z" fill="#d2202a"/><ellipse cx="60" cy="52" rx="36" ry="42" fill="#e8604a"/><path d="M24 40c0-30 72-30 72 0-8-12-20-14-36-14s-28 2-36 14z" fill="#4a3426"/><path d="M36 40l18 9M84 40l-18 9" stroke="#2a1c14" stroke-width="6" stroke-linecap="round"/><circle cx="46" cy="53" r="5" fill="#fff"/><circle cx="74" cy="53" r="5" fill="#fff"/><circle cx="47" cy="54" r="2.500"/><circle cx="73" cy="54" r="2.500"/><ellipse cx="60" cy="76" rx="16" ry="12" fill="#5a1410"/><path d="M47 70h26v5H47z" fill="#fff"/></svg><div id="bossText"></div></div>
+  <p class="keyhint"><span>Type it. <b>One typo and you start again</b></span></p>
+</div>
+
+<div id="vhs" hidden><span>◀◀ REW</span></div>
+<div id="cctv" hidden><span id="cctvTime"></span><span>CAM 04</span></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

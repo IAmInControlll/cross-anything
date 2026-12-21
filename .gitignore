@@ -1,0 +1,7 @@
+node_modules/
+.backups/
+.impeccable/
+.playwright-mcp/
+_anatomy.html
+# chat transcripts
+20*-*.txt
