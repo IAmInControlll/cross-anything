@@ -388,10 +388,8 @@ function frog() {
   const ribbons = both(s => { const piv = grp(knot, s * 0.02, 0.045, 0.05); piv.rotation.z = s * 0.3; piv.add(sheet('frog ribbon', [[-0.014, 0], [0.014, 0], [0.024, -0.2], [0, -0.18], [-0.022, -0.21]], 0.007, plastic(0xc81f28, { roughness: 0.45, side: THREE.DoubleSide }), false)); return piv; });
   const swing = (o, ax, to, k) => { o.rotation[ax] += (to - o.rotation[ax]) * k; };
 
-  // lucky gold coin in the right hand, and a coin necklace that grows as you collect
+  // a coin necklace that grows as you collect
   const disc = (r, h) => new THREE.Mesh(memo('coin' + r, () => new THREE.CylinderGeometry(r, r, h, 24)), GOLD);
-  const coin = turn(disc(0.1, 0.022), PI / 2); at(coin, 0, -0.42, -0.04); AR.elbow.add(coin);
-  rig.coin = coin;
   rig.necklace = grp(model, 0, 1.23, -0.05);
   for (let i = 0; i < 18; i++) {
     const a = PI + (i / 17 - 0.5) * PI * 1.3;

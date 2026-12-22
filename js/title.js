@@ -18,7 +18,14 @@ function towel() {
 }
 
 const POSES = {
-  kick: { kicks: true, yaw: 0.9 },
+  kick: { kicks: true, yaw: FACE - 0.2, pose(r, t, m, p) { // hands on hips, waiting for something to kick
+    if (p.spinT > 0) return;
+    const look = max(0, sin(t * 0.7)) ** 0.5; // over the shoulder: anything coming?
+    m.position.y = -0.01 + sin(t * 2.4) * 0.008; m.rotation.set(0, 0, 0.05);
+    legs(r, [0, -0.14, -1.25, 2.27], [0.12, 0.2, -1.25, 2.15 + max(0, sin(t * 7)) * 0.28]);
+    arms(r, [-1.85, -0.2, -1.5, 2.17], [-1.85, 0.2, 1.5, 2.17]);
+    r.head.rotation.set(0, look * 0.95, 0);
+  } },
   bench: { yaw: FACE - 0.12, prop: () => makeProp('bench').mesh, pose(r, t, m) {
     m.position.set(0, -0.12, 0.02); m.rotation.set(0.06, 0, 0);
     const a = max(0, sin(t * 2.2)) * 0.45, b = max(0, -sin(t * 2.2)) * 0.45; // feet swinging
@@ -60,4 +67,4 @@ export function stagePose(p, want) {
   const stand = new THREE.Group(); stand.add(prop); stand.position.copy(p.pos); stand.rotation.y = now.yaw; stand.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); G.scene.add(stand);
   return now;
 }
-export function holdPose(p) { now.pose?.(p.rig, G.time, p.rig.model); }
+export function holdPose(p) { now.pose?.(p.rig, G.time, p.rig.model, p); }

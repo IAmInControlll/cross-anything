@@ -429,7 +429,6 @@ export class Player {
     this.blendPose(r, was, running && settle === 1 ? 1 : 1 - Math.exp(-(16 + settle * settle * (running ? 120 : 8)) * dt), st.cartwheel && moving);
     rideAnimate(this, dt, sprinting);
     // idle frog flips his lucky coin
-    if (!moving && r.coin) { r.coin.position.y = -0.5 + Math.abs(Math.sin(G.time * 3)) * 0.4; r.coin.rotation.z = G.time * 12; }
     for (const p of r.pupils) { p.position.x = Math.sin(G.time * 23 + p.id) * 0.025 * (moving ? 1 : 0.2); }
 
     r.root.position.copy(this.pos);
