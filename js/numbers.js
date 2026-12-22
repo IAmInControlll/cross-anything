@@ -76,7 +76,7 @@ export function numberKeys({ add, toggle, toggleG, facing, getOff, run }) {
       } });
     } },
 
-    2: { name: 'Trampoline', desc: 'one enormous bounce. Land on something.', run() {
+    2: { name: 'Trampoline', desc: 'one enormous bounce. Try to land on something.', run() {
       const p = P(), g = trampoline(); getOff();
       g.position.copy(p.pos).setY(groundAt(p.pos.x, p.pos.z)); G.scene.add(g);
       p.riding = p.dive = null; p.vy = 21; p.onGround = false; p.pos.y += 0.3; sfx.jump(); sfx.squeak(); toast('BOING');
@@ -125,7 +125,7 @@ export function numberKeys({ add, toggle, toggleG, facing, getOff, run }) {
       } });
     } },
 
-    5: { name: 'High five', desc: 'a giant hand gives the road ahead a high five. The road loses.', run() {
+    5: { name: 'High five', desc: 'a giant hand slaps the road ahead and flattens the traffic.', run() {
       const at = P().pos.clone().addScaledVector(facing(), 6.5), g = openHand(), low = at.y = groundAt(at.x, at.z); let t = 0, hit = false;
       g.scale.setScalar(4.2); g.rotation.y = P().yaw; G.scene.add(g); sfx.whoosh(); toast('HIGH FIVE');
       add({ obj: g, update(dt) {
@@ -139,7 +139,7 @@ export function numberKeys({ add, toggle, toggleG, facing, getOff, run }) {
       } });
     } },
 
-    6: { name: 'Sixth sense', desc: 'the world drops into slow motion. You do not.', run() { if (toggleG('sixth')) { sfx.slowmo(); toast('SIXTH SENSE'); } else toast('BACK TO SPEED'); } },
+    6: { name: 'Sixth sense', desc: 'everything goes into slow motion except you.', run() { if (toggleG('sixth')) { sfx.slowmo(); toast('SIXTH SENSE'); } else toast('BACK TO SPEED'); } },
 
     7: { name: 'Lucky seven', desc: 'pull the lever: fury, seven coins, full stamina, or cows.', run() {
       const p = P(), prize = pick(['fury', 'coins', 'stamina', 'cows']); sfx.jingle();
@@ -156,14 +156,14 @@ export function numberKeys({ add, toggle, toggleG, facing, getOff, run }) {
       } });
     } },
 
-    8: { name: 'Eight ball', desc: 'a pool ball the size of a van. Corner pocket.', run() {
+    8: { name: 'Eight ball', desc: 'send a pool ball the size of a van through the traffic.', run() {
       const dir = facing(), g = eightBall(), at = P().pos.clone().addScaledVector(dir, 2.6).setY(0.1);
       const b = throwMesh(g, at, { hx: 1.3, hy: 1.4, hz: 1.3, vel: dir.clone().multiplyScalar(24).setY(2), ang: V(dir.z * 14, 0, -dir.x * 14), kind: 'ball', mass: 9, credit: true, life: 6 });
       b.grace = 0; sfx.bigKick(); toast('EIGHT BALL');
       let t = 0; add({ update(dt) { t += dt; b.vel.x = dir.x * 23; b.vel.z = dir.z * 23; return t < 1.3; } }); // nothing stops it for a while
     } },
 
-    9: { name: 'Nine lives', desc: 'carry a spare life. The next thing that kills you does not.', run() {
+    9: { name: 'Nine lives', desc: 'carry a spare life, so the next thing that kills you doesn’t.', run() {
       const p = P(); if (p.lives > 0) { toast('ONE AT A TIME'); return false; }
       p.lives = 1; sfx.ding(); toast('SPARE LIFE'); burst(p.pos.clone().setY(1), { count: 20, color: [0xff7aa8, 0xffffff], glowy: true, speed: 3, up: 3, size: 0.09, life: 0.8 });
     } },

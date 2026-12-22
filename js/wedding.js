@@ -21,7 +21,7 @@ export const LOOKS = {
   dance: { tex: 'dancefloor', kind: 'dance', lethal: true, speed: [2.4, 3.8], gap: [5.5, 10] },
 };
 export const DEATHS = {
-  rice: ['PELTED', 'LONG GRAIN', 'BOIL IN THE BAG'], cork: ['VINTAGE', 'POPPED', 'CHAMPAGNE PROBLEMS'], cake: ['LET THEM HIT CAKE', 'THREE TIERS OF REGRET', 'ICED'],
+  rice: ['PELTED', 'LONG GRAIN', 'BOIL IN THE BAG'], cork: ['VINTAGE', 'POPPED', 'CHAMPAGNE PROBLEMS'], cake: ['LET THEM HIT CAKE', 'HIT BY THE WEDDING CAKE', 'ICED'],
   scoot: ['RUN OVER BY A FLOWER GIRL', 'PETALLED'], dance: ['CONGA CASUALTY', 'DANCED TO DEATH', 'UNCLE KEN SENDS HIS LOVE'], drain: ['BALL LOST', 'TILT', 'INSERT COIN'], chrome: ['ROLLED FLAT', 'WRONG BALL', 'SOLID STEEL'],
 };
 export const DOTS = { rice: '#fff6dc', cork: '#8a5a30', cake: '#ffd9e0', scoot: '#ffffff', dance: '#d97a86' };
@@ -192,7 +192,11 @@ let spoke = 0;
 
 function altar(a, lane, dt) {
   const p = G.player, gap = p.pos.z - lane.z;
-  if (a.state === 'wait') { if (gap > 17) { const want = clamp(p.pos.x, -HALF_W + 5, HALF_W - 5); a.x += (want - a.x) * (1 - Math.exp(-3 * dt)); a.set.position.x = a.x; } a.pat.tick(dt, { wave: gap < 22 && gap > 3 ? 0.9 : 0 }); a.vicar.tick(dt, gap < 4 ? 'read' : 'watch'); }
+  if (a.state === 'wait') { if (gap > 17) { const want = clamp(p.pos.x, -HALF_W + 5, HALF_W - 5); a.x += (want - a.x) * (1 - Math.exp(-3 * dt)); a.set.position.x = a.x; }
+    // the arch stays put once you are close, but Pat and the vicar come to wherever you are
+    const go = gap < 17 && gap > -20 ? clamp(p.pos.x, -HALF_W + 3, HALF_W - 3) - a.x - (a.walk ??= 0) : 0, step = clamp(go * 5, -22, 22) * dt; a.walk = (a.walk ?? 0) + step; const pace = abs(step) / max(dt, 0.001);
+    a.pat.root.position.x = 1.15 + a.walk; a.vicar.root.position.x = -0.75 + a.walk; const turn = pace > 1.5 ? -Math.sign(step) * PI / 2 : PI - 0.35, r = a.pat.root.rotation; r.y += Math.atan2(sin(turn - r.y), cos(turn - r.y)) * (1 - Math.exp(-9 * dt));
+    a.pat.tick(dt, { run: pace > 1.5 ? pace : 0, wave: gap < 22 && gap > 3 ? 0.9 : 0 }); a.vicar.tick(dt, gap < 4 ? 'read' : 'watch'); }
   else if (a.state === 'off') { a.t += dt; const v = dt * min(9, 3 + a.t * 6); if (a.t < 7) for (const f of a.lone ? [a.vicar.root] : [a.pat.root, a.vicar.root]) { f.position.x += v; f.rotation.y = -PI / 2; } if (!a.lone) a.pat.tick(dt, { run: 7 }); a.vicar.tick(dt, 'wince', 1); if (a.t > 7) { if (!a.lone) a.pat.root.visible = false; a.vicar.root.visible = false; a.state = 'gone'; } }
   else if (a.state === 'wed') a.vicar.tick(dt, 'read');
 }

@@ -18,11 +18,11 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // words: [text, how far round, width]. room: the landmark in the middle, [x, z, radius].
 const TRACKS = [
   { name: 'DUCK POND RING', look: 'park', room: [57.5, -28.5, 9], pts: [[-14, -8], [20, -8], [50, -9], [70, -17], [74, -35], [61, -48], [43, -44], [32, -33], [15, -32], [6, -44], [8, -62], [-6, -76], [-24, -71], [-32, -56], [-46, -48], [-64, -54], [-80, -46], [-83, -27], [-72, -11], [-50, -8]],
-    words: [['HONK HERE', 0.09], ['SLOW-ISH', 0.165], ['DUCK HAIRPIN', 0.265], ['COW ESSES', 0.37], ['PIZZA CORNER', 0.5], ['NO NAPPING', 0.665], ['LAST BEND', 0.8], ['FULL BEANS', 0.94]] },
+    words: [['HONK HERE', 0.09], ['SLOW DOWN', 0.165], ['DUCK HAIRPIN', 0.265], ['COW ESSES', 0.37], ['PIZZA CORNER', 0.5], ['NO NAPPING', 0.665], ['LAST BEND', 0.8], ['FULL BEANS', 0.94]] },
   { name: 'CACTUS GRAND PRIX', look: 'desert', pts: [[-14, -8], [25, -8], [58, -9], [80, -20], [86, -42], [72, -59], [51, -58], [34, -47], [16, -44], [1, -54], [-8, -70], [-25, -81], [-45, -77], [-58, -61], [-76, -46], [-83, -27], [-71, -11], [-48, -8]],
     words: [['HONK HERE', 0.09], ['HOT', 0.17], ['HOTTER', 0.27], ['MIND THE SPIKES', 0.4], ['STILL HOT', 0.55], ['NO WATER', 0.68], ['LAST BEND', 0.83], ['FULL BEANS', 0.94]] },
   { name: 'SNOWMAN LOOP', look: 'snow', pts: [[-14, -8], [20, -8], [52, -8], [76, -15], [84, -33], [70, -48], [48, -46], [30, -42], [14, -48], [8, -64], [12, -82], [0, -97], [-20, -94], [-30, -78], [-38, -60], [-56, -51], [-77, -45], [-83, -27], [-71, -11], [-46, -8]],
-    words: [['HONK HERE', 0.08], ['BRR', 0.16], ['HAIRPIN-ISH', 0.24], ['YELLOW SNOW', 0.38], ['MORE BENDS', 0.5], ['COLD FEET', 0.64], ['LAST BEND', 0.82], ['FULL BEANS', 0.94]] },
+    words: [['HONK HERE', 0.08], ['BRR', 0.16], ['HAIRPIN', 0.24], ['YELLOW SNOW', 0.38], ['MORE BENDS', 0.5], ['COLD FEET', 0.64], ['LAST BEND', 0.82], ['FULL BEANS', 0.94]] },
   { name: 'TEATIME SPEEDWAY', look: 'dusk', pts: [[-14, -8], [30, -8], [68, -11], [90, -32], [84, -60], [58, -74], [30, -66], [12, -50], [-8, -40], [-28, -46], [-38, -64], [-56, -78], [-78, -70], [-88, -48], [-84, -24], [-64, -10], [-40, -8]],
     words: [['HONK HERE', 0.09], ['FAST BIT', 0.19], ['FASTER BIT', 0.31], ['DINNER', 0.44], ['ELBOWS OUT', 0.56], ['LIGHTS ON', 0.7], ['LAST BEND', 0.84], ['FULL BEANS', 0.94]] },
 ];
@@ -356,8 +356,8 @@ function create(ctx) {
       if (t > 2.65) { phase = 'race'; for (const l of w.lamps) l.material.color.set(0x40ff50); toast('GO!', 0.9); sfx.bigHorn(); sfx.kick(); }
     } else if (phase === 'race') {
       race += dt; place = 1 + rivals.filter(c => c.s > me.s).length;
-      if (me.s >= P.len) finish(); else if (race >= LIMIT) { const f = clamp(me.s / P.len, 0, 1); game.done = { won: false, points: Math.round(f * 40) * 10, coins: 0, text: 'STILL OUT THERE' }; }
-    } else if ((end += real) > 1.9) { const [points, coins] = PAY[place - 1]; game.done = { won: place <= 3, points, coins, text: place === 1 ? 'YOU WON THE RACE' : place <= 3 ? `${PLACE[place - 1]} PLACE, ON THE PODIUM` : place === 6 ? 'LAST. LOVELY DRIVE THOUGH' : `${PLACE[place - 1]} PLACE` }; }
+      if (me.s >= P.len) finish(); else if (race >= LIMIT) { const f = clamp(me.s / P.len, 0, 1); game.done = { won: false, points: Math.round(f * 40) * 10, coins: 0, text: 'YOU RAN OUT OF TIME' }; }
+    } else if ((end += real) > 1.9) { const [points, coins] = PAY[place - 1]; game.done = { won: place <= 3, points, coins, text: place === 1 ? 'YOU WON THE RACE' : place <= 3 ? `${PLACE[place - 1]} PLACE, ON THE PODIUM` : place === 6 ? 'YOU CAME LAST' : `${PLACE[place - 1]} PLACE` }; }
     driveMe(dt); place1(me, dt, me.steer * 0.5); sfx.race(phase === 'grid' ? (held('ArrowUp') ? 0.35 : 0.02) : Math.abs(me.vf) / 36, me.gas > 0.1 || held('ArrowUp') || boosting ? 1 : 0.1); me.tilt.rotation.set(clamp(me.gas * 0.04 + (boosting ? 0.07 : 0) - (held('ArrowDown') ? 0.05 : 0), -0.1, 0.12), 0, lean);
     rivals.forEach((c, i) => { driveRival(c, i, dt); c.tilt.rotation.z = -c.drift * 0.2; });
     // the driver leans into it and looks where they are going
@@ -397,7 +397,8 @@ const SKY = { top: 0x5aa7e8, bot: 0xbfe3f2, near: 120, far: 320 };
 
 export default {
   id: 'lap', title: 'LAP OF HONOUR', color: 0x2f7fd0, sky: SKY,
-  controls: [['Up', 'go'], ['Down', 'brake'], ['Left Right', 'steer'], ['Space', 'boost']],
+  goal: 'Race one lap and finish in the top three.',
+  controls: [['↑', 'go'], ['↓', 'brake'], ['← →', 'steer'], ['Space', 'boost']],
   warm() { const g = group(carObject('you', 0xffc62e, 0xd2202a).o, new THREE.Mesh(FLAME, FIRE)); for (const [n, c, t, d] of DRIVERS) g.add(carObject(n, c, t, d).o); g.add(circuit().root); return g; },
   create,
 };

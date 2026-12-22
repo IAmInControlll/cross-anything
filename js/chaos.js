@@ -90,7 +90,7 @@ function airDrop() {
 
 const rushHour = () => { G.rush = 9; toast('RUSH HOUR: DOUBLE POINTS'); sfx.bigHorn(); };
 const moon = () => { G.moonGravity = 10; toast('MOON GRAVITY'); };
-const night = () => { G.night = 14; toast('THE SUN GOT BORED AND LEFT'); };
+const night = () => { G.night = 14; toast('WHO TURNED THE SUN OFF'); };
 const sneeze = () => { G.world.reskin(pick([bananaCar, cow, duck])); sfx.ding(); toast('THE NARRATOR SNEEZED'); };
 const jelly = () => { G.jelly = 10; toast('JELLY HOUR'); };
 
@@ -103,7 +103,7 @@ G.weather = airDrop;
 export { EVENTS };
 export function updateChaos(dt, slowDt) {
   for (let i = actors.length - 1; i >= 0; i--) if (!actors[i].update(slowDt)) { if (actors[i].g) G.scene.remove(actors[i].g); actors.splice(i, 1); }
-  if (G.player.dead || G.noChaos || G.lifeOn) return; // one thing at a time
+  if (G.player.dead || G.noChaos || G.lifeOn || G.under || G.still) return; // one thing at a time, and nothing at all near the bench
   if ((wait -= dt) > 0) return;
   wait = rand(9, 14); if (G.life && (turn = !turn)) return void G.life(); // life events and plain chaos take turns
   if (!deck.length) deck = [...EVENTS].sort(() => Math.random() - 0.5);

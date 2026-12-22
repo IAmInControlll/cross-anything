@@ -16,6 +16,8 @@ const LIMIT = 24, LIVES = 3, FIT = 0.125, SNUG = 0.085, SEAT = 1.22, KNUCKLE = [
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const WRONG = ['THAT ONE IS FOR POINTING', 'RUDE', '', 'THAT ONE HOLDS TEACUPS', 'THAT IS A THUMB'];
 
+const TARGET = new THREE.RingGeometry(0.27, 0.34, 40), DOT = new THREE.CircleGeometry(0.045, 16);
+
 let church = null;
 function building() {
   if (church) return church;
@@ -41,9 +43,12 @@ function create(ctx) {
   // the couple and the vicar, far enough back that their hands can be this big
   const P = pat(), V = vicar(), me = makeCharacter(player.species), pose = poser(me); root.add(P.root, V.root, me.root);
   P.root.scale.setScalar(2.35); at(P.root, 5.6, -4.1, -8.6, 0, PI - 0.6); V.root.scale.setScalar(2.35); at(V.root, 0.2, -4.0, -10.6, 0, PI); me.root.scale.setScalar(2.5); at(me.root, -5.4, -4.1, -8.6, 0, PI + 0.6);
+  me.root.visible = false; // that is your hand in front, so you are not also standing at the back. You turn up for the ending
   const hers = patHand(), mine = group(), hand = holding(player.species); hand.name = 'hand'; stage.add(hers.root, mine); mine.add(hand);
   const rings = RINGS.map(ringModel); rings.forEach(r => { r.visible = false; stage.add(r); r.traverse(o => { if (o.isMesh) o.castShadow = true; }); });
-  const words = document.getElementById('toast').style; words.top = '82%';
+  // where to go: a target on the right finger, and dots leading there from the ring
+  const mark = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false }), goal = new THREE.Mesh(TARGET, mark(0xffc62e)), dots = Array.from({ length: 5 }, () => new THREE.Mesh(DOT, goal.material)); for (const m of [goal, ...dots]) { m.renderOrder = 9; m.visible = false; stage.add(m); }
+  const words = document.getElementById('toast').style; words.top = '90%';
   const S = { phase: 'intro', t: 0, left: LIMIT, used: 0, x: -1.7, y: 0.5, vx: 0, vy: 0, on: -1, u: 0, off: 0, stuck: 0, nerves: 0.09, seed: rand(0, 99), wig: rand(0, 9), hold: 0, poked: 0, near: false, watch: false, mood: 'calm', back: 0, rx: -1.7, ry: 0.5, dropped: null, cam: 0, squeak: 0, shy: 0 };
   let ring = rings[0]; ring.visible = true;
   const say = (t, s = 1.4) => toast(t, s), phase = p => { S.phase = p; S.t = 0; };
@@ -70,14 +75,15 @@ function create(ctx) {
       S.t += dt; S.nerves += dt * 0.0028; const t = G.time, playing = S.phase === 'play' || S.phase === 'fetch';
       const late = S.left < 8;
       // Pat is nervous too. The fingers fidget, a little more each minute
-      hers.root.position.set(1.0 + sin(t * 0.8 + S.wig) * 0.05, sin(t * 1.15 + S.wig) * 0.1, 0);
+      const away = S.phase === 'won' ? max(0, S.t - 1) ** 2 * 26 : 0; // once everyone has seen the ring
+      hers.root.position.set(1.0 + away + sin(t * 0.8 + S.wig) * 0.05, sin(t * 1.15 + S.wig) * 0.1, 0);
       hers.bones.forEach((b, i) => { const curl = (S.phase === 'won' && i !== 2) ? 0.1 : 0; b.rotation.z = damp(b.rotation.z, sin(t * (1.1 + i * 0.23) + i * 1.9 + S.wig) * (S.on === i ? 0.018 : 0.055) + curl + (S.shy > 0 && i === S.poked ? 0.16 : 0), 10, dt); }); S.shy = max(0, S.shy - dt);
       if (playing || S.phase === 'intro') {
         const h = (ctx.held('ArrowRight') || ctx.held('d') ? 1 : 0) - (ctx.held('ArrowLeft') || ctx.held('a') ? 1 : 0), v = (ctx.held('ArrowUp') || ctx.held('w') ? 1 : 0) - (ctx.held('ArrowDown') || ctx.held('s') ? 1 : 0), push = ctx.held(' ') || ctx.pressed(' ');
         const live = S.phase === 'play', n = S.nerves * (live ? 1 : 0.4), sway = (sin(t * 1.7 + S.seed) * 0.62 + sin(t * 2.9 + S.seed * 2) * 0.5) * n * 1.7 + sin(t * 17) * n * 0.07;
         S.vy = damp(S.vy, live ? v * 1.35 : 0, 11, dt); S.y = clamp(S.y + S.vy * dt, -1.7, 1.9);
         if (S.phase === 'fetch') { S.x = damp(S.x, -1.5, 5, dt); if (S.t > 0.85) { phase('play'); P.set('calm'); } }
-        if (S.phase === 'intro' && (S.t > 2.4 || (S.t > 0.5 && (ctx.pressed(' ') || ctx.pressed('Enter'))))) { phase('play'); say('THE ONE NEXT TO THE LITTLE ONE', 2); }
+        if (S.phase === 'intro' && (S.t > 2.4 || (S.t > 0.5 && (ctx.pressed(' ') || ctx.pressed('Enter'))))) { phase('play'); say('PUT THE RING ON', 1.4); }
         const y = S.y + sway;
         if (S.on < 0) {
           S.vx = damp(S.vx, live ? (push ? 1.15 : h * 0.95) : 0, 10, dt); if (S.back > 0) { S.back -= dt; S.vx = -1.3; } S.x = clamp(S.x + S.vx * dt, S.phase === 'fetch' ? -9 : -2.1, 4); S.rx = S.x; S.ry = y;
@@ -92,6 +98,7 @@ function create(ctx) {
           let go = 0; if (push && live) { if (ok) go = tight ? 0.15 : 0.5; else { S.stuck += dt; S.squeak -= dt; if (S.squeak < 0) { S.squeak = 0.13; sfx.tight(); } } } else if (h < 0) go = -0.8;
           if (ok) S.stuck = 0; else if (abs(S.off) > 0.4) S.y -= Math.sign(S.off) * dt * 0.9; // the finger keeps hold of the ring, so your hand can only wander so far
           if (go > 0) { S.squeak -= dt; if (S.squeak < 0) { S.squeak = tight ? 0.16 : 0.24; sfx.tight(); } }
+          if (live && S.on === 2 && S.u >= KNUCKLE[1]) { go = 1.1; S.stuck = 0; } // over the knuckle is on: it slides home by itself
           S.u += go * dt; const g = on(S.on, max(0, S.u)); S.rx = S.x = g.x; S.ry = g.y + clamp(S.off, -0.09, 0.09); S.slope = g.slope;
           P.set(S.stuck > 0.12 ? 'ow' : tight ? 'worry' : 'calm');
           if (S.stuck > 0.5 && !S.told) { S.told = true; say('STAY IN LINE', 1); } if (tight && !S.knuckle) { S.knuckle = true; say('MIND THE KNUCKLE', 1.1); }
@@ -100,12 +107,13 @@ function create(ctx) {
           else if (S.on === 2 && S.u >= SEAT) win();
         }
         if (S.ouch > 0) { S.ouch -= dt; if (S.ouch <= 0) P.set('calm'); }
-        if (live) { S.left -= dt; if (late && !S.watch) { S.watch = true; say('THE VICAR IS CHECKING HIS WATCH', 1.5); sfx.bell(); } if (S.left <= 0 && S.phase === 'play') { S.dropped = { ring, vx: -0.3, vy: 0.4, spin: 5, tinks: 0 }; S.on = -1; lose(); } }
+        if (h || v || push) S.begun = true; if (live && S.begun) { S.left -= dt; if (late && !S.watch) { S.watch = true; say('THE VICAR IS CHECKING HIS WATCH', 1.5); sfx.bell(); } if (S.left <= 0 && S.phase === 'play') { S.dropped = { ring, vx: -0.3, vy: 0.4, spin: 5, tinks: 0 }; S.on = -1; lose(); } }
         ring.position.set(S.rx, S.ry, 0); ring.rotation.set(0, 0, S.on >= 0 ? S.slope + S.off * 1.2 : sin(t * 1.9) * 0.04);
         mine.position.copy(ring.position); mine.rotation.set(sin(t * 1.3) * 0.02, 0, S.on >= 0 ? S.slope * 0.7 + S.off * 0.5 : S.vy * 0.05 + sin(t * 1.9) * 0.02);
       } else {
         // hand back out of the way; the ring stays on the finger, or finds the floor
-        const won = S.phase === 'won'; mine.position.x = damp(mine.position.x, won ? -2.6 : -3.4, 5, dt); mine.position.y = damp(mine.position.y, won ? 0.9 : -0.6, 4, dt); mine.rotation.z = damp(mine.rotation.z, won ? 0.35 + sin(t * 9) * 0.12 : -0.15, 8, dt);
+        const won = S.phase === 'won', bye = won || S.phase === 'lost'; mine.position.x = damp(mine.position.x, bye ? -11 : -3.4, 5, dt); mine.position.y = damp(mine.position.y, bye ? -5 : -0.6, 4, dt);
+        if (bye && S.t > 0.35) { me.root.visible = true; me.root.position.x = -5.4 - 9 * max(0, 1 - (S.t - 0.35) / 0.45) ** 2; } mine.rotation.z = damp(mine.rotation.z, won ? 0.35 + sin(t * 9) * 0.12 : -0.15, 8, dt);
         if (won) { const f = on(2, SEAT); ring.position.set(f.x, f.y, 0); ring.rotation.z = f.slope; }
         const D = S.dropped; if (D && (S.phase === 'drop' || S.phase === 'lost')) { D.vy -= 11 * dt; D.ring.position.x += D.vx * dt; D.ring.position.y += D.vy * dt; D.ring.position.z += dt * 1.2; D.ring.rotation.z += D.spin * dt; D.ring.rotation.x += D.spin * 0.7 * dt; if (D.ring.position.y < -3.6 && !D.tinks) { D.tinks = 1; D.ring.visible = false; D.ring.rotation.set(0, 0, 0); (S.used === 2 ? sfx.splat : sfx.tink)(); } }
         if (S.phase === 'drop' && S.t > 1.45) nextRing();
@@ -126,7 +134,12 @@ function create(ctx) {
       const back = max(0, -S.cam), near = max(0, S.cam), wide = camera.aspect; if (S.fov === undefined) { S.fov = camera.fov; } camera.fov = 33; camera.updateProjectionMatrix();
       const sh = G.camShake * 0.25; camera.position.set(base.x + near * 0.35 + rand(-sh, sh), base.y + 0.5 - near * 0.25 + back * 1.1 + rand(-sh, sh), base.z + 11.2 - near * 2.1 + back * 1.2); camera.lookAt(base.x + near * 0.4, base.y + 0.32 - near * 0.42 + back * 0.6, base.z);
       hers.root.visible = !(gone && S.t > 1.9);
-      ctx.hud(`RING ${min(S.used + 1, LIVES)} OF ${LIVES}`); ctx.bar(S.left / LIMIT);
+      // say what to do right now
+      const tip = on(2, S.on === 2 ? SEAT : 0), gap = S.on < 0 ? S.ry - on(2, 0).y : S.off; S.lined = abs(gap) < (S.lined ? 0.15 : 0.1); const guide = S.phase === 'play' || S.phase === 'intro' || S.phase === 'fetch', way = gap < 0 ? '<b>↑</b>' : '<b>↓</b>';
+      goal.visible = guide; goal.position.set(tip.x, tip.y, 0.3); goal.scale.setScalar(1 + sin(t * 6) * 0.08); goal.material.color.set(S.on >= 0 && S.on !== 2 ? 0xd2202a : S.lined ? 0x5fd12e : 0xffc62e);
+      dots.forEach((d, i) => { const k = (i + 1) / 6; d.visible = guide && S.on < 0 && tip.x - S.rx > 0.5; d.position.set(S.rx + (tip.x - S.rx) * k, S.ry + (tip.y - S.ry) * k, 0.3); });
+      const todo = S.phase === 'won' ? 'You did it' : S.phase === 'lost' ? 'The wedding is off' : S.phase === 'drop' || S.phase === 'fetch' ? 'Getting another ring' : S.on >= 0 && S.on !== 2 ? 'Wrong finger. Hold <b>←</b> to pull it off' : S.lined ? (S.on === 2 ? 'Keep holding <b>Space</b>' : 'Lined up. Hold <b>Space</b>') : S.on === 2 && S.u >= KNUCKLE[1] ? 'It is on' : S.on === 2 ? `Hold ${way} to straighten it` : `Hold ${way} to reach the circled finger`;
+      ctx.hud(`<div class="todo">${todo}</div>Ring ${min(S.used + 1, LIVES)} of ${LIVES}`); ctx.bar(S.left / LIMIT);
     },
     dispose() { words.top = ''; if (S.fov) { G.camera.fov = S.fov; G.camera.updateProjectionMatrix(); } root.remove(church); },
   };
@@ -142,7 +155,8 @@ setTimeout(idle, 2500);
 
 export default {
   id: 'ring', title: 'THE RING', color: 0xd9606a, place: 'wedding',
-  controls: [['Arrows', 'steer'], ['Space', 'push']],
+  goal: 'Put the ring on the circled finger before the guests give up.',
+  controls: [['↑ ↓', 'line up the ring'], ['Space', 'hold to push it on'], ['←', 'pull it off the wrong finger']],
   sky: { top: 0xe9d9c0, bot: 0xf3e6d0, near: 60, far: 220 },
   // sculpted while the title screen is up
   warm() { const g = group(building().clone(), pat().root, vicar().root, patHand().root, ...RINGS.map(ringModel)); return g; },

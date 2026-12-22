@@ -183,3 +183,12 @@ Working name.
 - `index.html` lists every script so they download together. Run `node preload.js` after adding or removing a file.
 - Only what the first run can need at once is built while loading. The hands, minigames, Mum's photo and the other characters get ready in small slices behind the menu, once `G.compile` exists.
 - Lilita One is stored in `fonts/`. The obituary fonts still come from Google and load late.
+
+## New worlds, the bench and Beat my life (22 December 2026)
+- Worlds: Airport (`airport.js`), FLATPÅKK (`flatpakk.js`), The Waiting Room (`ward.js`), Early Morning Gas Station (`services.js`) and the Backrooms (`backrooms.js`, at most once a run). Their minigames are `bag`, `chair`, `operation`, `parking` and `exit` in `js/games/`.
+- `graveyard.js`: the last 20 deaths leave a stone on the lane where they happened. `wave.js`: somebody waves at you. `terms.js`: terms and conditions. `phone.js`: phones are told to come back with a keyboard.
+- `bench.js` and `quiet.js`: the ending, at lane 1000. `G.nearBench(5)` in the console puts you just before it.
+- Beat my life: `rival.js` packs a finished run into the link after `#life=`, with no server. `seed.js` makes the road the same for both players.
+  - `seed.js` must stay the first import in `main.js`.
+  - Anything made once and kept (a material, a shared model) must be made inside `aside()`, or two players get different roads.
+  - Adding, removing or renaming a world changes the roads old links lead to. Those links still open, and say so.

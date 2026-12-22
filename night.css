@@ -1,0 +1,9 @@
+/* the ticket you are given in the waiting room */
+#ticket{position:fixed;right:26px;top:50%;width:128px;padding:16px 10px 12px;translate:0 -50%;rotate:4deg;background:#fbf7e6;color:#26302b;text-align:center;pointer-events:none;box-shadow:0 8px 18px #0005;transition:translate .5s cubic-bezier(.2,1.2,.4,1),opacity .3s;font:600 12px/1.2 system-ui;clip-path:polygon(0 0,8% 4%,17% 0,25% 4%,33% 0,42% 4%,50% 0,58% 4%,67% 0,75% 4%,83% 0,92% 4%,100% 0,100% 100%,0 100%)}
+#ticket[hidden]{display:block;translate:180px -50%;opacity:0}
+#ticket b{display:block;font:400 62px/1 'Lilita One';margin:2px 0 6px}
+#ticket i{display:block;border-top:2px dashed #26302b66;padding-top:7px;font-style:normal}
+#ticket u{display:block;text-decoration:none;font:400 26px/1.1 'Lilita One';color:#2c7a58}
+#ticket.called{background:#ffe27a}
+.title #ticket,.mission #ticket,.gesture #ticket,.working #ticket,body:has(#dead:not([hidden])) #ticket{visibility:hidden}
+@media (prefers-reduced-motion:reduce){#ticket{transition:none}}

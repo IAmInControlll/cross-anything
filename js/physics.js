@@ -156,7 +156,7 @@ export function breakProp(pr, lane, vel, credit = true) {
   lane.group.remove(pr.mesh); setFaded(pr.mesh, false);
   if (credit) tally('broke', pr.type);
   if (credit) addHit(25, pos.clone().setY(1.5), pick(['SMASH', 'CRUNCH', 'OOPS', 'VANDALISM']));
-  if (pr.type === 'barrel') { explode(pos.clone().setY(0.6), 1, credit); return; }
+  if (pr.type === 'barrel' || pr.type === 'gaspump') { explode(pos.clone().setY(0.6), 1, credit); return; }
   if (pr.type === 'hydrant') { geysers.push({ x: pr.x, z: lane.z, t: 6 }); sfxAt(pos).geyser(); }
   if (pr.type === 'mailbox') burst(pos.clone().setY(1), { count: 18, color: 0xffffff, speed: 4, up: 6, size: 0.12, life: 2.5, gravity: -3, drag: 2 });
   if (pr.type === 'shaker') burst(pos.clone().setY(1), { count: 40, color: 0xfff3c4, speed: 5, up: 6, size: 0.07, life: 2, gravity: -6, drag: 1.5 });

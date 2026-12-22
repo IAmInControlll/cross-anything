@@ -5,16 +5,20 @@ import { cloneVariant } from './bake.js';
 import { C } from './combat.js';
 import { list, R } from './record.js';
 import { inSlices } from './characters.js';
+import { openBrief, tickBrief, closeBrief } from './brief.js';
 
 // Minigames: walk into an arcade cabinet and you are in the game on its screen for 20 to 40 seconds.
 // Each game is one file in js/games/ with a default export:
-//   { id, title, color, controls: [['Arrows', 'move'], ...], sky: { top, bot, near, far },
+//   { id, title, goal, color, controls: [['Arrows', 'move'], ...], sky: { top, bot, near, far },
 //     warm?() -> Object3D to compile while the title screen is up,
-//     create(ctx) -> { update(dt, camera, real), done: null | { won, points, coins, text }, dispose?() } }
+//     create(ctx) -> { update(dt, camera, real), done: null | { won, points, coins, text, dead }, dispose?() } }
 // ctx: { root, base, player, held(key), pressed(key), hud(html), bar(0..1) }. Build everything inside ctx.root
-// (it sits high above the lanes at ctx.base). Set done to leave. Keys use KeyboardEvent.key, letters in lower case.
+// (it sits high above the lanes at ctx.base). Set done to leave.
+// dead: you died in there, and that ends the run. It is the cause, for the titles in player.js and the notice in obituary.js.
+// title and goal (what to do, in one sentence) go on the opening card with the controls; what create() returns can replace them.
+// While the card is up, update() is called with almost no time and no keys, so the scene should look right straight away. Keys use KeyboardEvent.key, letters in lower case.
 const GAMES = [];
-export const ready = Promise.all(['fight', 'penalty', 'lap', 'climb', 'ring'].map(name => import(`./games/${name}.js`).then(async m => {
+export const ready = Promise.all(['fight', 'penalty', 'lap', 'climb', 'ring', 'exit', 'bag', 'chair', 'operation', 'parking'].map(name => import(`./games/${name}.js`).then(async m => {
   const g = m.default; GAMES.push(g);
   while (!G.compile) await new Promise(r => setTimeout(r, 100));
   let o; while (g.warm && !(o = inSlices(() => g.warm(), 7))) await new Promise(r => setTimeout(r, 8));
@@ -52,7 +56,7 @@ export function arcadeFor(i) {
   if (!GAMES.length || i < next) return null;
   next = i + Math.round(rand(13, 19));
   if (!GAMES.some(g => !g.place && g.id !== 'penalty')) return null;
-  const game = pick(GAMES.filter(g => !g.place && g.id !== 'penalty' && (g !== last || GAMES.length < 3))); last = game; // penalties live on the football pitch, and games with a place live there
+  const game = pick(GAMES.filter(g => !g.place && g.id !== 'penalty' && (g !== last || GAMES.length < 3)).sort((a, b) => (a.id < b.id ? -1 : 1))); last = game; // penalties live on the football pitch, and games with a place live there
   const g = cloneVariant('arcade ' + game.id, 1, () => cabinetModel(game)); g.scale.setScalar(1.15);
   return { game, mesh: g };
 }
@@ -73,25 +77,31 @@ export function startGame(game, onDone) {
   document.body.classList.add('mission', 'mini'); $('mini').hidden = false; $('miniTitle').textContent = game.title; $('miniHud').innerHTML = ''; $('miniBar').parentElement.hidden = true;
   $('miniKeys').innerHTML = game.controls.map(([k, d]) => `<span><b>${k}</b> ${d}</span>`).join('');
   let html = '';
-  S.play = game.create({ root, base, player: p, held: k => G.keys.has(k), pressed: k => now.has(k),
+  S.play = game.create({ root, base, player: p, held: k => !S.wait && G.keys.has(k), pressed: k => now.has(k),
     hud: h => { if (h !== html) $('miniHud').innerHTML = html = h; }, bar: v => { $('miniBar').parentElement.hidden = false; $('miniBar').style.width = `${Math.max(0, Math.min(1, v)) * 100}%`; } });
+  S.title = S.play.title ?? game.title; $('miniTitle').textContent = S.title;
+  openBrief({ title: S.title, goal: S.play.goal ?? game.goal, color: game.color, keys: game.controls });
 }
 export function updateGame(dt, camera, real) {
-  const s = S; s.t += real;
+  const s = S; s.wait = tickBrief(real); if (s.wait) { s.now.clear(); taps.clear(); s.play.update(1e-4, camera, 1e-4); return; }
+  s.t += real;
   s.now.clear(); for (const k of taps) s.now.add(k); taps.clear();
   s.play.update(dt, camera, real);
   if (s.play.done) finish(s.play.done);
 }
-function finish({ won, points = 0, coins = 0, text }) {
-  const s = S; list('games', { id: s.game.id, title: s.game.title, won, at: R.t }); endGame(); whiteout(); s.onDone({ won, points });
+// back on the lanes, and dead (unless you had a life to spare)
+export function perish(cause) { const p = G.player; p.pos.y = 0; p.vy = 0; p.onGround = true; p.rig.root.position.copy(p.pos); p.die(cause); }
+function finish({ won, points = 0, coins = 0, text, dead }) {
+  const s = S; list('games', { id: s.game.id, title: s.title, won, dead, at: R.t }); endGame(); whiteout();
   if (points) C.points += points;
   if (coins) { G.coins += coins; G.player.updateNecklace(); sfx.coin(); }
+  s.onDone({ won, points }); if (dead) return perish(dead);
   if (won) { sfx.ding(); sfx.jingle(); burst(G.player.pos.clone().setY(1.5), { count: 30, color: [0xffe27a, 0xff5a8a, 0x3aa0e0], glowy: true, speed: 6, up: 5, size: 0.1, life: 1 }); }
   toast(`${text ?? (won ? 'WINNER' : 'GAME OVER')}${points ? ` +${points}` : ''}`, 2.2);
 }
 export function endGame() {
   if (!S) return;
-  S.play?.dispose?.(); G.scene.remove(S.root); S = null; G.mission = false; G.mini = null;
+  closeBrief(); S.play?.dispose?.(); G.scene.remove(S.root); S = null; G.mission = false; G.mini = null;
   for (const l of G.world.lanes.values()) l.group.visible = true;
   document.body.classList.remove('mission', 'mini'); $('mini').hidden = true;
 }

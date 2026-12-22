@@ -1,3 +1,4 @@
+import { aside } from './seed.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { G, HALF_W, rand, pick, shuffle, clamp } from './game.js';
@@ -58,6 +59,9 @@ const SECTIONS = {
 const VARIANTS = 2, built = new Map();
 function section(name, v) {
   const key = name + v; if (built.has(key)) return built.get(key);
+  return aside(() => cut(key, name));
+}
+function cut(key, name) {
   const s = SECTIONS[name](); s.name = name; s.len = s.lanes.length;
   s.cols = [...new Set([-600, -EDGE - 6, EDGE + 6, 600, ...s.cols].map(x => +x.toFixed(3)))].sort((a, b) => a - b).filter((x, i, a) => !i || x - a[i - 1] > 0.02);
   s.parts = Array.from(s.lanes, (_, k) => slice(s, k));
@@ -105,7 +109,7 @@ function slice(s, k) {
 }
 
 // ---------------- Graffiti ----------------
-const TAGS = ['WOBBLE', 'NO BRAKES', 'OW MY KNEES', 'GERALD', 'SOUP!', 'MIND THE BIT', 'FROG WAS HERE', 'GRAVITY OWES ME', 'WHEEEE', 'BEANS', 'FLAT IS BORING', 'WET PAINT', 'ASK YOUR MUM', 'TOAST CLUB', 'WHO ASKED', 'SEND SNACKS'];
+const TAGS = ['WOBBLE', 'NO BRAKES', 'OW MY KNEES', 'GERALD', 'SOUP!', 'MIND THE BIT', 'FROG WAS HERE', 'I FELL HERE', 'WHEEEE', 'BEANS', 'SKATE OR WALK', 'WET PAINT', 'ASK YOUR MUM', 'TOAST CLUB', 'WHO ASKED', 'SEND SNACKS'];
 const INKS = [['#e8553d', '#f6b13c', '#2a1a2e'], ['#128076', '#7fd6a4', '#0e2a30'], ['#f2c230', '#fbe9a8', '#7a2f26'], ['#6a36b8', '#e07ad0', '#1e1236'], ['#d22e48', '#ff8a5c', '#2c1018'], ['#1f5cc0', '#6fc4f4', '#0e1a36']];
 let _tags;
 function tagMat() {

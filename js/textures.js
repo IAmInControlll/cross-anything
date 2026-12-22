@@ -1,5 +1,9 @@
+import { aside } from './seed.js';
 import * as THREE from 'three';
 import { PARTY_FLOORS, PARTY_TILES } from './partytextures.js';
+import { BACK_FLOORS, BACK_TILES } from './backtextures.js';
+import { SHOP_FLOORS, SHOP_TILES } from './shoptextures.js';
+import { NIGHT_FLOORS, NIGHT_TILES } from './nightfloors.js';
 
 // Ground surfaces. Fine detail comes from small tiled canvases laid out in world space; big soft
 // patches of light and dark are added in the shader so the tiling never shows.
@@ -7,8 +11,8 @@ import { PARTY_FLOORS, PARTY_TILES } from './partytextures.js';
 const r = (a, b) => a + Math.random() * (b - a);
 const pick3 = a => a[Math.floor(Math.random() * a.length)];
 const cache = new Map();
-function make(key, size, draw) {
-  if (cache.has(key)) return cache.get(key);
+const make = (key, size, draw) => cache.get(key) ?? aside(() => drawn(key, size, draw));
+function drawn(key, size, draw) {
   const c = document.createElement('canvas'); c.width = c.height = size;
   draw(c.getContext('2d'), size);
   const t = new THREE.CanvasTexture(c);
@@ -150,15 +154,16 @@ function worldSpace(m, key, tile, colour, emissive = '') {
 }
 
 // how strongly each surface varies over distance, and how many metres one tile covers
-Object.assign(DRAW, PARTY_FLOORS);
+Object.assign(DRAW, PARTY_FLOORS, BACK_FLOORS, SHOP_FLOORS, NIGHT_FLOORS);
 const SURFACE = {
-  ...PARTY_TILES,
+  ...PARTY_TILES, ...BACK_TILES, ...SHOP_TILES, ...NIGHT_TILES,
   asphalt: { tile: 7, vary: 0.2 }, grass: { tile: 6, vary: 0.34 }, concrete: { tile: 4, vary: 0.14 }, skate: { tile: 6, vary: 0.1 }, skatelane: { tile: 6, vary: 0.1 }, gravel: { tile: 4, vary: 0.2 },
   track: { tile: 5, vary: 0.12 }, rock: { tile: 6, vary: 0.4 }, moon: { tile: 9, vary: 0.25 }, cheese: { tile: 6, vary: 0.2 },
   officecarpet: { tile: 4, vary: 0.08 }, corridor: { tile: 5, vary: 0.05 }, lino: { tile: 4, vary: 0.04 }, shopfloor: { tile: 5, vary: 0.05 }, belt: { tile: 3, vary: 0.04 }, scan: { tile: 2, vary: 0.03 },
 };
 const mats = new Map();
-export function groundMat(kind, tintColor = 0xffffff) {
+export const groundMat = (kind, tintColor) => aside(() => groundOf(kind, tintColor));
+function groundOf(kind, tintColor = 0xffffff) {
   const key = kind + tintColor;
   if (mats.has(key)) return mats.get(key);
   let m;
@@ -203,10 +208,10 @@ export function groundMat(kind, tintColor = 0xffffff) {
       s.fragmentShader = s.fragmentShader.replace('varying vec2 vWp;', 'varying vec2 vWp; varying float vHi;');
     };
   } else {
-    const { tile, vary } = SURFACE[kind];
-    m = worldSpace(new THREE.MeshStandardMaterial({ map: make(kind, 512, DRAW[kind]), roughness: 0.93, color: tintColor }), 'ground' + tile + vary, tile, `
+    const { tile, vary, rough = 0.93, wet = '' } = SURFACE[kind];
+    m = worldSpace(new THREE.MeshStandardMaterial({ map: make(kind, 512, DRAW[kind]), roughness: rough, color: tintColor }), 'ground' + tile + vary + (wet && kind), tile, `
       float gv = 0.6 * gn(vWp * 0.11) + 0.4 * gn(vWp * 0.37 + 9.);
-      diffuseColor.rgb *= 1. + (gv - 0.5) * ${(vary * 2).toFixed(2)};`);
+      diffuseColor.rgb *= 1. + (gv - 0.5) * ${(vary * 2).toFixed(2)};`, wet);
   }
   mats.set(key, m);
   return m;

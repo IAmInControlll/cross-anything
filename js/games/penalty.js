@@ -89,7 +89,7 @@ function tiny() {
   return { root, lean, body, torso, head, eyes, brows, mouth, arms, legs };
 }
 const ballModel = () => { const g = group(ball(R, 0xf6f3ea, GLOSS, 22, 16)), v = new THREE.Vector3(), t = (1 + Math.sqrt(5)) / 2; for (const [a, b] of [[1, t], [1, -t], [-1, t], [-1, -t]]) for (const p of [[0, a, b], [a, b, 0], [b, 0, a]]) { const d = tube(0.075, 0.075, 0.02, 0x23262e, GLOSS, 5); v.set(...p).normalize(); d.position.copy(v).multiplyScalar(R * 0.975); d.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v); g.add(d); } return g; };
-const SAVED = ['TINY SAYS NO', 'SWATTED', 'EATEN', 'NOT TODAY'], SCORED = ['GOAL', 'GET IN', 'GOLAZO-ISH', 'TOP BINS'], WIDE = ['INTO ROW Z', 'STILL RISING', 'THAT WAS A PIGEON', 'WRONG STADIUM'];
+const SAVED = ['TINY SAYS NO', 'SWATTED', 'EATEN', 'NOT TODAY'], SCORED = ['GOAL', 'GET IN', 'WHAT A GOAL', 'TOP BINS'], WIDE = ['INTO ROW Z', 'STILL RISING', 'THAT WAS A PIGEON', 'WRONG STADIUM'];
 const DOT = new THREE.SphereGeometry(0.075, 10, 8), MARK = new THREE.RingGeometry(0.36, 0.47, 36), CROSS = new THREE.CircleGeometry(0.09, 16);
 const markMat = new THREE.MeshBasicMaterial({ color: 0xffd23a, transparent: true, depthTest: false, toneMapped: false, fog: false }), dotMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, toneMapped: false, fog: false });
 
@@ -106,7 +106,7 @@ function create(ctx) {
   const S = { phase: 'intro', t: 0, all: 0, n: 0, goals: 0, marks: [], ax: 0, ay: 1.6, pow: 0, bend: 0, charging: false, bulge: 0, bx: 0, by: 0, bt: 9, slow: 0, cam: 'intro' };
   const B = { x: 0, y: R, z: 0, vx: 0, vy: 0, vz: 0, u: 0, T: 1, live: false, spin: 0, tail: 0 };
   const game = { done: null, state: { S, B, k, me } }, cp = new THREE.Vector3(), cl = new THREE.Vector3(), eye = new THREE.Vector3(), M4 = new THREE.Matrix4(), P = new THREE.Vector3(), Q = [0, 1, 2, 3].map(() => new THREE.Vector3());
-  toast('TINY, IN GOAL', 1.5); sfx.wooo();
+  toast('MEET TINY', 1.5); sfx.wooo();
   const phase = p => { S.phase = p; S.t = 0; }, mood = m => { k.mood = m; k.t = 0; k.did = false; };
   const roar = v => { ground.fans.cheer(v); if (v > 0.8) sfx.roar(); };
 
@@ -248,7 +248,7 @@ function create(ctx) {
       if (S.charging) { // left and right now bend it
         S.pow += S.up * dt * 0.95; if (S.pow >= 1) { S.pow = 1; S.up = -1; } if (S.pow < 0.05 && S.up < 0) S.up = 1; S.bend = clamp(S.bend + h * dt * 2.2, -1, 1);
         if (!ctx.held(' ') || left < -1.5) { S.charging = false; phase('run'); sfx.dash(); }
-      } else { S.ax = clamp(S.ax + h * dt * 6.4, -5.7, 5.7); S.ay = clamp(S.ay + v * dt * 4.4, 0.35, 4.3); if ((ctx.held(' ') || ctx.pressed(' ')) && S.t > 0.25) { S.charging = true; S.pow = 0.05; S.up = 1; } else if (left < 0) { S.pow = 0.45; phase('run'); toast('THE REF IS BORED', 0.9); sfx.siren(); } }
+      } else { S.ax = clamp(S.ax + h * dt * 6.4, -5.7, 5.7); S.ay = clamp(S.ay + v * dt * 4.4, 0.35, 4.3); if ((ctx.held(' ') || ctx.pressed(' ')) && S.t > 0.25) { S.charging = true; S.pow = 0.05; S.up = 1; } else if (left < 0) { S.pow = 0.45; phase('run'); toast('YOU TOOK TOO LONG', 0.9); sfx.siren(); } }
     } else if (S.phase === 'run') { if (S.t > 0.36) shoot(); }
     else if (S.phase === 'after') {
       if (S.res === 'goal' && S.t > 0.3 && Math.random() < dt * 14) burst(V(rand(-8, 8), 7, LINE + rand(0, 6)), { count: 6, color: [0xffe27a, 0xff5a8a, 0x3aa0e0, 0x7ad860], speed: 2, up: 0, gravity: -4, drag: 1.5, size: 0.08, life: 2 });
@@ -256,7 +256,7 @@ function create(ctx) {
         S.n++; S.netted = S.round = false; ground.screen.show(`KICK ${S.n + 1} OF ${KICKS}`, `${S.goals} - ${S.n - S.goals}`); const over = S.goals >= NEED && S.n >= KICKS || S.n >= KICKS || S.n - S.goals > KICKS - NEED;
         if (!over) setUp(); else { const won = S.goals >= NEED; phase('end'); sfx.whistle(3); S.cam = won ? 'end' : 'lost'; mood(won ? 'cry' : 'dance'); toast(won ? (S.goals === KICKS ? 'PERFECT' : 'YOU WIN') : 'TINY WINS', 1.8); ground.screen.show('FULL TIME', won ? 'YOU!' : 'TINY'); roar(1); if (won) sfx.jingle(); else sfx.death(); }
       }
-    } else if (S.phase === 'end' && S.t > 2.4) { const won = S.goals >= NEED; game.done = { won, points: won ? (S.goals === KICKS ? 2500 : 1600) : S.goals * 300, coins: won ? S.goals * 3 + (S.goals === KICKS ? 1 : 0) : S.goals, text: won ? (S.goals === KICKS ? 'TINY HAS RETIRED' : 'TINY NEEDS A HUG') : 'TINY SENDS HIS REGARDS' }; }
+    } else if (S.phase === 'end' && S.t > 2.4) { const won = S.goals >= NEED; game.done = { won, points: won ? (S.goals === KICKS ? 2500 : 1600) : S.goals * 300, coins: won ? S.goals * 3 + (S.goals === KICKS ? 1 : 0) : S.goals, text: won ? (S.goals === KICKS ? 'TINY HAS RETIRED' : 'TINY NEEDS A HUG') : 'TINY SAVED THE DAY' }; }
     keeper(dt); flight(dt); net(dt); kicker(dt); ground.fans.tick(dt, S.phase === 'aim' ? 0.12 + S.pow * 0.2 : 0.2);
     // rolls the way it is going, or spins on the spot when bent
     orb.position.set(B.x, B.y, B.z); if (B.live) { orb.rotation.x += B.vz * dt / R * 0.35; orb.rotation.y += (B.bend ?? 0) * dt * 14; }
@@ -276,7 +276,8 @@ function create(ctx) {
 
 export default {
   id: 'penalty', title: 'SPOT KICK', color: 0x2f8a4a, sky: { top: 0x2f78cc, bot: 0xcfe6f2, near: 60, far: 170 },
-  controls: [['Arrows', 'aim'], ['Hold Space', 'power'], ['Left/Right while holding', 'bend']],
+  goal: 'Score at least two of your three kicks against Tiny, the goalkeeper.',
+  controls: [['Arrows', 'aim'], ['Space', 'hold for power, and let go to shoot'], ['← →', 'bend the ball while you hold Space']],
   warm() {
     ground ??= buildGround(); G.renderer.initTexture(ground.screen.map); const g = new THREE.Group(), dots = new THREE.InstancedMesh(DOT, dotMat, 1); g.add(ground, tiny().root, cloneVariant('penalty ball', 1, ballModel), new THREE.Mesh(MARK, markMat), dots); return g;
   },

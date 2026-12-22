@@ -111,6 +111,8 @@ export function updateRoller(dt, d, pace = 1) {
   const p = G.player, took = p.dead && p.deathCause === 'roller';
   if (!cloud.parent) G.scene.add(cloud, bills);
   if (staged !== null) { eyeX = p.pos.x; U.t.value = G.time; U.c.value.z = p.pos.z + staged; U.wake.value = 1; lead(dt, { x: eyeX, z: p.pos.z + staged, near: 0.5, strike: false }); return; }
+  if (G.peace) { U.t.value = G.time; lead(dt, { x: eyeX, z, near: 0, strike: false }); cloud.visible = !taxed && z - p.pos.z < 15; bills.visible = taxed && z - p.pos.z < 15; return; } // it stops at the edge of the quiet and lets you go
+  if (!cloud.visible && !bills.visible) { cloud.visible = !taxed; bills.visible = taxed; }
   // speeds up the further you get; catches up quickly if you sprint far ahead
   const speed = took ? 7 * Math.max(0, 1 - p.deathT) : (1.25 + d * 2.5) * pace; // when it has you, it closes over you
   z -= speed * dt * (G.worldScale > 0 ? 1 : 0);
@@ -131,6 +133,6 @@ export function updateRoller(dt, d, pace = 1) {
   if (gap < 1.7 && p.pos.y - groundAt(p.pos.x, p.pos.z) < 3.4) p.die('roller');
   else if (gap < 11) {
     const beat = 0.45 + gap * 0.07; // its heartbeat quickens as it gets closer
-    if (G.time - warnedAt > beat) { warnedAt = G.time; (taxed ? sfx.stamp : sfx.heart)(Math.min(1, 1.25 - gap / 11)); if (gap < 7) G.camShake = Math.max(G.camShake, 0.3); }
+    if (G.time - warnedAt > beat) { warnedAt = G.time; (taxed ? sfx.stamp : sfx.heart)(Math.min(1, 1.25 - gap / 11) * (G.world.theme(Math.round(-p.pos.z / 2)).mood?.hush ?? 1)); if (gap < 7) G.camShake = Math.max(G.camShake, 0.3); }
   }
 }

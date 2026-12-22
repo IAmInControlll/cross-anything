@@ -16,6 +16,15 @@ export async function breathe(percent) {
   globalThis.loading?.(percent); await new Promise(r => { waiting.push(r); gap.port2.postMessage(0); }); since = performance.now();
 }
 
+// compile() leaves out the shaders that draw shadows. Bendy and two-sided things have their own, so draw one of each behind the curtain
+export function shadowKinds() {
+  const g = new THREE.Group(), box = new THREE.BoxGeometry(0.01, 0.01, 0.01), n = box.attributes.position.count; box.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(new Uint16Array(n * 4), 4)); box.setAttribute('skinWeight', new THREE.Float32BufferAttribute(Array.from({ length: n * 4 }, (_, i) => i % 4 ? 0 : 1), 4));
+  for (const side of [THREE.FrontSide, THREE.DoubleSide]) for (const bendy of [false, true]) {
+    const m = new THREE.MeshStandardMaterial({ side }), o = bendy ? new THREE.SkinnedMesh(box, m) : new THREE.Mesh(box, m); if (bendy) { const b = new THREE.Bone(); o.add(b); o.bind(new THREE.Skeleton([b])); }
+    o.castShadow = true; o.frustumCulled = false; g.add(o);
+  }
+  return g;
+}
 // A material that turns see-through is a new shader to the graphics card, and the first one stops the game while it is
 // built. So build them all in the background while the menu is up. Nothing here is ever drawn.
 export function seeThrough(...roots) {

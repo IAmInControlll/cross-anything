@@ -78,17 +78,17 @@ export function blob(r, c, { flat = 0.85, lump = 0.08, detail = 2, under = 0.6 }
 
 // ---------------- Signs: every made-up business, painted onto one shared sheet ----------------
 export const ADS = [
-  ['LANE JUICE', 'now with bits', '#c23238', '#fff6dc'], ['HONK AIRLINES', 'mostly on the ground', '#24406b', '#ffc94a'], ['FROG INSURANCE', 'squashed? call us', '#47782f', '#fff6dc'], ['DRINK CONCRETE', 'sets you up for the day', '#dedace', '#2b2f3a'],
-  ['BIG DAVE’S SMALL PIANOS', 'no refunds, no pedals', '#5a2f5a', '#ffd9a0'], ['GREY PAINT LTD', 'in one colour', '#8b8f94', '#f2f0ea'], ['MILDLY WARM SOUP', 'nationwide', '#d98a35', '#3a2416'], ['SOCKS BY POST', 'one at a time', '#2f6f78', '#f4efe0'],
-  ['NORMAL CHEESE', 'it is probably fine', '#e3bd4c', '#4a3414'], ['KEVIN’S EELS', 'ask for Kevin', '#26353a', '#a9d6c4'], ['USED CANDLES', 'some wick remaining', '#efe6d2', '#9a3a2c'], ['SECOND BEST BEDS', 'lie down anyway', '#48588c', '#f6e7d8'],
-  ['ANGRY GOOSE REMOVALS', 'your sofa or our goose', '#e9e6dc', '#28527a'], ['BEIGE HOLIDAYS', 'you will get there', '#cdb891', '#4d3d28'], ['WET BREAD CO', 'baked, then rained on', '#7fa3b8', '#fff8ea'], ['DAMP TOWELS DIRECT', 'next week delivery', '#e8efe9', '#2f7a6d'],
-  ['GARY’S GRAVEL', 'it is gravel', '#4b4a48', '#e2b45a'], ['HALF A LADDER', 'going up, slightly', '#c9562f', '#fff2da'], ['MAYBE MILK', 'check the label', '#f3f1ea', '#3a68a4'], ['LOST PARCELS INC', 'we had it a minute ago', '#7a4a34', '#f2dcb8'],
+  ['LANE JUICE', 'now with real lanes', '#c23238', '#fff6dc'], ['HONK AIRLINES', 'mostly on the ground', '#24406b', '#ffc94a'], ['FROG INSURANCE', 'call us when you get squashed', '#47782f', '#fff6dc'], ['DRINK CONCRETE', 'sets you up for the day', '#dedace', '#2b2f3a'],
+  ['BIG DAVE’S SMALL PIANOS', 'pedals sold separately', '#5a2f5a', '#ffd9a0'], ['GREY PAINT LTD', 'in one colour', '#8b8f94', '#f2f0ea'], ['MILDLY WARM SOUP', 'nationwide', '#d98a35', '#3a2416'], ['SOCKS BY POST', 'one at a time', '#2f6f78', '#f4efe0'],
+  ['DAVE’S CHEESE', 'best before Tuesday', '#e3bd4c', '#4a3414'], ['KEVIN’S EELS', 'ask for Kevin', '#26353a', '#a9d6c4'], ['USED CANDLES', 'some wick remaining', '#efe6d2', '#9a3a2c'], ['SECOND BEST BEDS', 'lie down anyway', '#48588c', '#f6e7d8'],
+  ['ANGRY GOOSE REMOVALS', 'your sofa or our goose', '#e9e6dc', '#28527a'], ['BEIGE HOLIDAYS', 'two weeks of beige', '#cdb891', '#4d3d28'], ['WET BREAD CO', 'freshly rained on', '#7fa3b8', '#fff8ea'], ['DAMP TOWELS DIRECT', 'next week delivery', '#e8efe9', '#2f7a6d'],
+  ['GARY’S GRAVEL', 'it is gravel', '#4b4a48', '#e2b45a'], ['HALF A LADDER', 'for shorter walls', '#c9562f', '#fff2da'], ['MAYBE MILK', 'check the label', '#f3f1ea', '#3a68a4'], ['LOST PARCELS INC', 'we had it a minute ago', '#7a4a34', '#f2dcb8'],
 ];
 const SHOPS = [
-  ['THE DAMP BISCUIT', '#5b3a2a', '#f3dfb8'], ['JUST HINGES', '#2f4f5c', '#f1ede0'], ['SPOONS & SONS', '#7d2f35', '#f7e6c8'], ['LEFT SHOES ONLY', '#d9c9a4', '#3c2c20'], ['HAIR, MOSTLY', '#30635a', '#fff3da'], ['LOUD CARPETS', '#8a4f86', '#ffe9b0'],
-  ['BAD KEYS CUT', '#33363d', '#ffc94a'], ['FISH? YES', '#2f6394', '#f4f1e6'], ['VAGUE ANTIQUES', '#475c39', '#efe2bd'], ['THE OTHER BAKERY', '#e6d9bf', '#7a3b28'], ['EGGS BY NIGEL', '#e0b94f', '#3d2c12'], ['CLOSED SINCE 1987', '#77736b', '#e8e4d8'],
-  ['THE FLAT HEDGEHOG', '#23402f', '#e6c877'], ['CHAIRS (STACKED)', '#a2492f', '#fbeed3'], ['SOUP', '#b9402f', '#fff4dc'], ['TOWN HALL-ISH', '#cfc8b8', '#3a3a40'], ['STEVE TOWER', '#2b2f3a', '#e9e4d6'], ['OFFICES, PROBABLY', '#3d4b5e', '#dfe6ea'],
-  ['HOT GROUND', '#e0b030', '#2a1c14'], ['NO SWIMMING', '#b9402f', '#fff4dc'], ['MOON CAFE (SHUT)', '#39406b', '#e8e6ff'], ['NO PARKING', '#e8e6de', '#a03228'], ['HOME', '#8a9099', '#ffffff'], ['PLEASE CLAP', '#24406b', '#ffe9a8'],
+  ['THE DAMP BISCUIT', '#5b3a2a', '#f3dfb8'], ['JUST HINGES', '#2f4f5c', '#f1ede0'], ['SPOONS & SONS', '#7d2f35', '#f7e6c8'], ['LEFT SHOES ONLY', '#d9c9a4', '#3c2c20'], ['HAIR BY BRIAN', '#30635a', '#fff3da'], ['LOUD CARPETS', '#8a4f86', '#ffe9b0'],
+  ['BAD KEYS CUT', '#33363d', '#ffc94a'], ['THE FISH SHOP', '#2f6394', '#f4f1e6'], ['VAGUE ANTIQUES', '#475c39', '#efe2bd'], ['THE OTHER BAKERY', '#e6d9bf', '#7a3b28'], ['EGGS BY NIGEL', '#e0b94f', '#3d2c12'], ['CLOSED SINCE 1987', '#77736b', '#e8e4d8'],
+  ['THE FLAT HEDGEHOG', '#23402f', '#e6c877'], ['CHAIRS (STACKED)', '#a2492f', '#fbeed3'], ['SOUP', '#b9402f', '#fff4dc'], ['TOWN HALL', '#cfc8b8', '#3a3a40'], ['STEVE TOWER', '#2b2f3a', '#e9e4d6'], ['OFFICES TO LET', '#3d4b5e', '#dfe6ea'],
+  ['HOT GROUND', '#e0b030', '#2a1c14'], ['NO SWIMMING', '#b9402f', '#fff4dc'], ['MOON CAFE', '#39406b', '#e8e6ff'], ['NO PARKING', '#e8e6de', '#a03228'], ['HOME', '#8a9099', '#ffffff'], ['PLEASE CLAP', '#24406b', '#ffe9a8'],
 ];
 let _signs;
 function signMat() {

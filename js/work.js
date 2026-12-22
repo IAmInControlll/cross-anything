@@ -20,7 +20,7 @@ const JOBS = [
   { app: 'Terminal', kind: 'term', words: ['sudo fix it', 'cd ../outside', 'rm -rf monday', 'ping happiness', 'sleep 28800'], draw: () => `<pre>C:\\work> status\n  servers ........ on fire\n  backups ........ what backups\n  coffee ......... 4%\n\nC:\\work> ${IN}</pre>`, boss: ['THE SERVERS ARE ON FIRE', 'TURN IT OFF AND ON AGAIN'] },
   { app: 'Slacking', kind: 'chat', words: ['on it!', 'you’re on mute', 'quick call?', 'lgtm', 'circling back'].map(w => w.replace('’', "'")), draw: () => `<div class="msg"><b>Your boss</b> are you there</div><div class="msg"><b>Your boss</b> hello</div><div class="msg"><b>Your boss</b> I can see you typing</div><div class="reply">${IN}</div>`, boss: ['ANSWER YOUR MESSAGES', 'WHY ARE YOU OFFLINE'] },
 ];
-const LATE = ['WHERE IS IT?!', 'I’M NOT ANGRY. I’M SHOUTING', 'MY DOG TYPES FASTER', 'HELLO?? IT’S ONE LINE', 'DO YOU EVEN WORK HERE'], DONE = ['FINE.', 'WHO ASKED FOR THIS?', 'ACTUALLY WE CANCELLED THAT', 'OK. NOW DO IT AGAIN IN BLUE', 'GOOD. YOU’RE STILL FIRED'];
+const LATE = ['WHERE IS IT?!', 'I’M NOT ANGRY, I’M SHOUTING', 'MY DOG TYPES FASTER', 'IT’S ONLY ONE LINE', 'DO YOU EVEN WORK HERE'], DONE = ['FINE.', 'WHO ASKED FOR THIS?', 'ACTUALLY WE CANCELLED THAT', 'NOW DO IT AGAIN IN BLUE', 'YOU’RE STILL FIRED'];
 let S = null, deck = [];
 export const working = () => !!S;
 export function startWork(app, boss = false) {
@@ -33,6 +33,8 @@ export function startWork(app, boss = false) {
   sfx.ding(); sfx.yell(S.shout); draw();
 }
 function draw() {
+  const k = S.word[S.n] ?? ''; $('workNext').textContent = k === ' ' ? 'Space' : k; $('workDo').firstElementChild.textContent = S.typos && !S.n ? 'Typo! Again:' : 'Type this:';
+  $('workDo').children[1].innerHTML = `<b>${esc(S.word.slice(0, S.n))}</b>${esc(S.word.slice(S.n))}`;
   for (const el of $('workBody').querySelectorAll('.type')) el.innerHTML = `<b>${esc(S.word.slice(0, S.n))}</b><mark>${esc(S.word[S.n] ?? '')}</mark>${esc(S.word.slice(S.n + 1))}`;
 }
 const say = () => { $('bossText').innerHTML = S.out ? S.shout : `${S.shout}<br>ON MY DESK IN <b>${Math.max(0, Math.ceil(S.left))}</b> SECOND${Math.ceil(S.left) === 1 ? '' : 'S'}`; };

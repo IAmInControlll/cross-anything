@@ -4,6 +4,9 @@ import { variant } from './bake.js';
 import { MATTE, GLOSS, PAINT, GLASS, LAMP, ADS, at, size, group, ball, tube, block, slab, pill, cone, hoop, lathe, rod, shell, blob, gem, disc, tread, weld, adSign } from './kit.js';
 import { OFFICE_PROPS } from './office.js';
 import { MARKET_PROPS } from './market.js';
+import { AIRPORT_PROPS } from './airport.js';
+import { FLATPAKK_PROPS } from './flatpakk.js';
+import { WARD_PROPS, NIGHT_PROPS } from './nightprops.js';
 
 // Cheap-3D-render traffic: side profiles extruded into car bodies, a glass greenhouse,
 // metallic paint in ordinary car colours. Built facing +x, flipped to the lane's direction.
@@ -389,7 +392,7 @@ const PROPS = {
   garlic() { const g = new THREE.Group(); for (let i = 0; i < 6; i++) { const a = i * 1.047; g.add(at(size(ball(0.26, i % 2 ? 0xe9e0d2 : 0xdccfc6, MATTE, 8, 6), 0.8, 1.15, 0.8), Math.cos(a) * 0.17, 0.3, Math.sin(a) * 0.17)); } g.add(at(cone(0.13, 0.5, 0xd8cbb4), 0, 0.72, 0, 0, 0, -0.12)); return { g, hx: 0.4, hy: 0.45 }; },
   chunk() { const g = new THREE.Group(); g.add(at(shell([[-0.5, 0], [0.5, 0], [0.5, 0.42], [-0.45, 0.62]], 0.55, 0xe6bf5a, MATTE, 0.04, 0.05), 0, 0.03, 0)); for (const [x, y, r] of [[-0.2, 0.3, 0.1], [0.15, 0.22, 0.07], [0.3, 0.36, 0.05], [-0.02, 0.47, 0.05]]) g.add(at(flip(tube(r, r, 0.57, 0xb8882c, MATTE, 10)), x, y, 0)); return { g, hx: 0.52, hy: 0.33 }; },
 };
-Object.assign(PROPS, OFFICE_PROPS, MARKET_PROPS);
+Object.assign(PROPS, OFFICE_PROPS, MARKET_PROPS, AIRPORT_PROPS, FLATPAKK_PROPS, WARD_PROPS, NIGHT_PROPS);
 export const PROP_SETS = {
   suburb: ['hydrant', 'mailbox', 'trash', 'cone', 'barrel', 'bench', 'gnome', 'planter', 'wheelbarrow'],
   country: ['mailbox', 'bench', 'cone', 'barrel', 'hay', 'scarecrow', 'churn', 'wheelbarrow'],

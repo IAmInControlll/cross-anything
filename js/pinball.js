@@ -60,7 +60,7 @@ const sling = () => cloneVariant('pin sling', 1, () => { // a rubber band round 
   const band = group(); P.forEach((p0, i) => { const p1 = P[(i + 1) % 3], dx = p1[0] - p0[0], dz = p1[1] - p0[1], l = hypot(dx, dz), ox = -dz / l * -0.2, oz = dx / l * -0.2; band.add(rod([p0[0] + ox, 0.55, p0[1] + oz], [p1[0] + ox, 0.55, p1[1] + oz], 0.1, CORAL, MATTE, 10), at(ball(0.21, CORAL, MATTE, 10, 8), p0[0], 0.55, p0[1])); }); g.add(moving('band', band)); return g;
 });
 const button = lit => cloneVariant('pin button ' + lit, 1, () => group(at(tube(0.52, 0.56, 0.05, CREAM, MATTE, 26), 0, 0.02, 0), at(tube(0.42, 0.42, 0.07, lit ? 0xffd98a : 0x9a7a44, lit ? LAMP : MATTE, 24), 0, 0.03, 0)));
-const wall = () => cloneVariant('pin wall', 1, () => { const g = group(); for (const s of [-1, 1]) g.add(at(block(2.4, 2.3, 2, OAK), s * (HALF_W + 4.4), 1.15, 0), at(block(2.7, 0.16, 2, CREAM), s * (HALF_W + 4.4), 2.36, 0), at(block(0.2, 0.7, 2, CORAL), s * (HALF_W + 3.15), 0.6, 0)); return g; });
+const wall = () => cloneVariant('pin wall', 1, () => { const g = group(); for (const s of [-1, 1]) g.add(at(block(2.4, 0.8, 2, OAK), s * (HALF_W + 2), 0.4, 0), at(block(2.7, 0.16, 2, TEAL), s * (HALF_W + 2), 0.86, 0), at(block(0.2, 0.34, 2, CORAL), s * (HALF_W + 0.75), 0.42, 0)); return g; });
 const rails = () => cloneVariant('pin rails', 1, () => { const g = group(); for (const z of [-0.93, 0.93]) { g.add(at(block(320, 0.1, 0.1, STEEL), 0, 0.09, z)); for (let x = -56; x <= 56; x += 4) g.add(at(ball(0.11, MUSTARD, MATTE, 7, 5), x, 0.12, z)); } return g; });
 const lips = () => cloneVariant('pin lips', 1, () => { const g = group(); for (const z of [-0.98, 0.98]) g.add(at(block(320, 0.2, 0.12, CREAM), 0, -0.07, z)); return g; });
 

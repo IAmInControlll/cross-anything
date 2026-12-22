@@ -145,10 +145,12 @@ export async function shootMum() {
   const key = new THREE.DirectionalLight(0xfff0dc, 2.6); key.position.set(-2, 3, -4); scene.add(key, new THREE.HemisphereLight(0xffffff, 0x8a6a60, 1.1), rig.root);
   for (const e of [rig.armL, rig.armR]) e.rotation.set(0, 0, 0); rig.head.rotation.set(0, 0, 0); rig.root.updateMatrixWorld(true);
   for (const o of rig.head.children) if (o.isGroup && !rig.eyes.includes(o)) o.visible = false; // that's your dad's moustache
-  for (const b of rig.brows) b.scale.x = b.scale.z = 0.5;
+  for (const b of rig.brows) { b.scale.x = b.scale.z = 0.5; b.position.y += 0.03; b.position.z -= 0.05; }
+  for (const e of rig.eyes) { e.position.y += 0.03; e.position.z -= 0.055; e.scale.setScalar(0.96); } // out from under those heavy lids, wide awake
+  for (const o of rig.pupils) { o.scale.set(0.95, 1.05, 0.5); o.position.z = -0.1; }
   // curlers sit wherever her head turns out to be
   const ray = new THREE.Raycaster(), hits = [], head = new THREE.Vector3(); rig.head.getWorldPosition(head); rig.head.traverseVisible(o => { if (o.isMesh && !o.userData.fuzz) hits.push(o); });
-  for (const [x, z, a] of [[0, -0.09, 0], [-0.13, -0.05, 0.3], [0.13, -0.05, -0.3], [0, 0.03, 0], [-0.14, 0.07, 0.35], [0.14, 0.07, -0.35]]) {
+  for (const [x, z, a] of [[0, -0.09, 0], [-0.14, 0.02, 0.3], [0.14, 0.02, -0.3], [0, 0.03, 0], [-0.14, 0.12, 0.35], [0.14, 0.12, -0.35]]) {
     ray.set(new THREE.Vector3(head.x + x, 6, head.z + z), new THREE.Vector3(0, -1, 0)); const hit = ray.intersectObjects(hits, false)[0]; if (!hit) continue;
     const c = weld(group(at(tube(0.062, 0.062, 0.15, 0xe88aa6, MATTE, 14), 0, 0, 0, 0, 0, Math.PI / 2), at(tube(0.068, 0.068, 0.018, 0xc8607e, MATTE, 14), -0.07, 0, 0, 0, 0, Math.PI / 2), at(tube(0.068, 0.068, 0.018, 0xc8607e, MATTE, 14), 0.07, 0, 0, 0, 0, Math.PI / 2)));
     at(c, hit.point.x, Math.min(hit.point.y, head.y + 0.5) + 0.035, hit.point.z, 0, 0, a); scene.add(c);

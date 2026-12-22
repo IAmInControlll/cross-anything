@@ -1,3 +1,4 @@
+import { RUN, newSeed } from './seed.js'; // first, always: see seed.js
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -7,7 +8,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { G, LANE, rand, pick, laneOf, toast } from './game.js';
 import { World, THEMES, warmUp } from './world.js';
 import { Player, STYLES, announceStyle } from './player.js';
-import { livingClones, runAction, updateActions, updatePowers, powerList, rechargeList, actionList, punt, equipVehicle, unequipVehicle, clearActions } from './actions.js';
+import { livingClones, runAction, updateActions, updatePowers, powerList, rechargeList, actionList, punt, equipVehicle, unequipVehicle, clearActions, stopBlink } from './actions.js';
 import { updateFx, initFx, clearDecals, sfx, plastic, setMuted, audio, updateMusic } from './fx.js';
 import { updatePhysics, clearPhysics } from './physics.js';
 import { updateCombat, resetCombat, dash, kickPress, C } from './combat.js';
@@ -28,8 +29,13 @@ import { warmRides } from './rides.js';
 import { lifeEvent, updateLife, lifeKey, stopLife } from './lifeevents.js';
 import { wed, updateWedding } from './wedding.js';
 import { updatePinball } from './pinball.js';
+import { updateBackrooms, resetBackrooms, exitRow, tookExit } from './backrooms.js';
+import { warmBack } from './backkit.js';
+import { humFrame } from './backsound.js';
 import { updateBoss, resetBoss, bossRig } from './boss.js';
 import { updateMarket, resetMarket } from './market.js';
+import { updateAirport, resetAirport } from './airport.js';
+import { updateFlatpakk, resetFlatpakk } from './flatpakk.js';
 import { updatePaper, paperMesh } from './paper.js';
 import { makeCharacter } from './characters.js';
 import { groundMat, tickSurfaces } from './textures.js';
@@ -37,9 +43,14 @@ import { newRecord, tick, visit, R } from './record.js';
 import { updateMoons, clearMoons, warmMoon } from './moons.js';
 import { updateCombos, resetCombos, showCombos, warmCombos } from './combos.js';
 import { updateFuneral, resetFuneral, yourFuneral, warmFuneral } from './funeral.js';
+import { bury, updateGraves } from './graveyard.js';
+import { setRoad, updateRival, rivalResult, copyLink, stopRival } from './rival.js';
+import { updateBench, resetBench, resting, updateRest, restCamera, restKey, dusk, duskLight } from './bench.js';
 import { died, obitFrame, closeObit, saveObit, warmObit } from './obituary.js';
 import { initGfx, watchSpeed, gfxControl, texel } from './gfx.js';
-import { warmShaders, seeThrough, inTurn, breathe } from './warm.js';
+import { warmShaders, seeThrough, inTurn, breathe, shadowKinds } from './warm.js';
+import { initMood, resetMood, updateMood } from './mood.js';
+import { resetWard } from './ward.js';
 import { initCamera, updateCamera, placeCamera, parkCamera, startIntro, skipIntro, lensPass } from './camera.js';
 
 // signs are painted on canvases, so the font has to be there first (but never wait long for it)
@@ -129,6 +140,7 @@ composer.addPass(new OutputPass());
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 
 initFx(scene);
+initMood({ scene, sun, hemi, rim, sky: skyMat.uniforms });
 initGfx({ R: renderer, composer, bloom, sun, sky: skyMat });
 // everything created above stays across restarts; the rest is cleared
 const keep = new Set(scene.children);
@@ -168,7 +180,7 @@ function updateHud(dt) {
   $('speedlines').classList.toggle('on', (G.speedlines ?? 0) > 0 || (G.slow?.t ?? 0) > 0);
   if (G.running && G.coins > purse) C.points += (G.coins - purse) * 100; // you can't spend it, but it counts
   purse = G.coins; $('coins').textContent = G.coins;
-  $('world').textContent = G.world.theme(laneOf(p.pos.z)).name;
+  $('world').textContent = (lastTheme ?? G.world.theme(laneOf(p.pos.z))).name;
   $('worldBar').style.width = `${G.world.progress(laneOf(p.pos.z)) * 100}%`;
   $('warn').hidden = !(gap < 8 && !p.dead);
   $('stamina').firstElementChild.style.width = `${p.stamina * 100}%`;
@@ -191,7 +203,7 @@ function updateHud(dt) {
 }
 // every key, laid out like the real thing
 const CAPS = Object.fromEntries(actionList().map(a => [a.key.toLowerCase(), a]));
-const MORE = { ' ': ['Space', 'Jump', 'press it a moment before you land to bounce straight off. In the rocket it shoots.'], Shift: ['Shift', 'Dash', 'a quick burst. Hold it to sprint while your stamina lasts.'], ArrowUp: ['↑', 'Run', 'forwards.'], ArrowLeft: ['←', 'Left', 'left. Your left.'], ArrowDown: ['↓', 'Back', 'backwards. You can only retreat a few lanes.'], ArrowRight: ['→', 'Right', 'right.'], Escape: ['Esc', 'Pause', 'stops everything, including whatever is behind you.'], Enter: ['Enter', 'Menu', 'starts a run, or goes to the main menu when you are dead.'] };
+const MORE = { ' ': ['Space', 'Jump', 'press it a moment before you land to bounce straight off. In the rocket it shoots.'], Shift: ['Shift', 'Dash', 'a quick burst. Hold it to sprint while your stamina lasts.'], ArrowUp: ['↑', 'Run', 'forwards.'], ArrowLeft: ['←', 'Left', 'run left.'], ArrowDown: ['↓', 'Back', 'run back, but only for a few lanes.'], ArrowRight: ['→', 'Right', 'right.'], Escape: ['Esc', 'Pause', 'stops everything, including whatever is behind you.'], Enter: ['Enter', 'Menu', 'starts a run, or goes to the main menu when you are dead.'] };
 const ROWS = [['Escape', ...'1234567890-='], ['`', ...'qwertyuiop[]'], [...'asdfghjkl', "'", 'Enter'], ['Shift', ...'zxcvbnm,./', '?'], [' ', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'ArrowRight']];
 const capInfo = k => MORE[k] ?? (CAPS[k] && [CAPS[k].key, CAPS[k].name, CAPS[k].desc]);
 $('legendList').innerHTML = ROWS.map((r, i) => `<div class="kr r${i}">${r.map(k => { const [cap, name] = capInfo(k); return `<button type="button" class="cap${k.length > 1 || k === ' ' ? ' sys k' + (k === ' ' ? 'Space' : k) : ''}" data-k="${k === '"' ? '&quot;' : k}"><b>${cap}</b><span>${name}</span></button>`; }).join('')}</div>`).join('');
@@ -212,18 +224,19 @@ function clearScene() {
 }
 let introduced = false, lastKey = '';
 function wipe() {
-  endMission(); endGame(); resetArcade(); stopSixSeven(); wipeSmear(); stopWork(); stopLife(); resetNotify(); resetBoss(); resetMarket(); lastKey = '';
-  closeObit(); clearMoons(); resetCombos(); resetFuneral(); newRecord();
+  bury(); resetBench(); stopRival();
+  endMission(); endGame(); resetArcade(); stopSixSeven(); wipeSmear(); stopWork(); stopLife(); resetNotify(); resetBoss(); resetMarket(); resetAirport(); resetFlatpakk(); resetMood(); resetWard(); lastKey = '';
+  closeObit(); clearMoons(); resetCombos(); resetFuneral(); newRecord(); resetBackrooms();
   clearScene();
   G.kHeld = undefined; shown = 0;
-  clearActions();
+  clearActions(); stopBlink();
   clearPhysics();
   clearDecals();
   resetCombat();
   Object.assign(G, { coins: 0, score: 0, worldScale: 1, freeze: 0, disco: 0, quake: 0, slow: { t: 0, scale: 1 }, hitstop: 0, cine: 0, speedlines: 0, boost: 0, moonGravity: 0, night: 0, jelly: 0, rush: 0, upsideDown: 0, camShake: 0, duckMode: false, paused: false });
 }
 function newGame() {
-  wipe(); G.attract = false;
+  wipe(); G.attract = false; setRoad();
   G.world = new World();
   G.player = new Player('frog');
   G.world.ensure(-9, 34);
@@ -244,7 +257,7 @@ G.showDead = () => {
   $('deadBest').classList.toggle('new', isBest);
   $('deadLanes').textContent = G.player.maxLane; $('deadCombo').textContent = C.bestCombo; $('deadCoins').textContent = G.coins;
   document.getElementById('toast').classList.remove('on');
-  $('dead').hidden = false;
+  rivalResult(); $('dead').hidden = false;
 };
 G.onRewound = () => { $('vhs').hidden = true; };
 G.onRewindStart = () => { $('dead').hidden = true; closeObit(true); };
@@ -330,6 +343,7 @@ addEventListener('keydown', e => {
   audio.unlocked = true;
   if (!$('quiz').hidden) { if (!e.ctrlKey && !e.metaKey && !e.altKey) quizKey(e); return; }
   if (!$('legend').hidden && k !== 'Escape') { if (!e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); showCap(k.length === 1 ? k.toLowerCase() : k, true); } return; }
+  if (resting() && !G.userPaused && !e.ctrlKey && !e.metaKey && !e.altKey && restKey(k, e.repeat)) { e.preventDefault(); return; }
   if (working() && !G.userPaused && k !== 'Escape') { if (!e.ctrlKey && !e.metaKey) workKey(e); return; }
   if (k === 'Escape') { if (!$('legend').hidden) { $('legend').hidden = true; if (G.running) setPause(false); } else setPause(!G.userPaused); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return; // leave browser shortcuts alone
@@ -344,6 +358,7 @@ addEventListener('keydown', e => {
     return;
   }
   if (k === ' ' && over) { e.preventDefault(); if (!e.repeat) start(); return; }
+  if (k.toLowerCase() === 'c' && over) { if (!e.repeat) copyLink(); return; }
   if (k.toLowerCase() === 's' && over) { if (!e.repeat) saveObit(); return; }
   if (/^[,./'[\]\-=`?]$/.test(k)) e.preventDefault(); // Firefox opens its search box on / and '
   if (!G.running || G.paused || G.userPaused) return;
@@ -385,6 +400,11 @@ function blastOff() {
     G.keys.clear();
   });
 }
+// The ground gave way over the backrooms: everything you had going stays up there
+function letGo() {
+  const p = G.player; p.buffs.clear(); updateActions(0); p.riding = p.dive = p.tongue = null; clearActions(); resetChaos(); clearPhysics();
+  Object.assign(G, { cine: 0, freeze: 0, quake: 0, upsideDown: 0, night: 0, disco: 0, jelly: 0, duckMode: false }); G.slow.t = 0;
+}
 // Walked into an arcade cabinet
 function playArcade(lane) {
   const { game, mesh } = lane.arcade;
@@ -398,9 +418,15 @@ function takePenalty(lane) {
 }
 // Reached the altar. Get the ring on and you leave married, with tin cans; if not, you keep the toaster
 function marry(lane) {
-  const game = GAMES.find(g => g.id === 'ring'); if (!game || lane.altar.state !== 'wait') return; lane.altar.state = 'done';
+  const game = GAMES.find(g => g.id === (lane.altar.game ?? 'ring')); if (!game || lane.altar.state !== 'wait') return; lane.altar.state = 'done';
   if (G.player.vehicle) unequipVehicle();
-  playGame(game, ({ won }) => wed(won, lane));
+  playGame(game, ({ won }) => (lane.altar.then ?? wed)(won, lane));
+}
+// Any other row with a game on it: lane.play = { id, then(result, lane) }
+function playHere(lane) {
+  const { id, then } = lane.play, game = GAMES.find(g => g.id === id); lane.play = null; if (!game) return;
+  if (G.player.vehicle) unequipVehicle();
+  playGame(game, result => then?.(result, lane));
 }
 function playGame(game, then) {
   const p = G.player, spot = p.pos.clone();
@@ -444,7 +470,7 @@ function titleScene(dt) {
   if (!G.world) {
     G.attract = true;
     Object.assign(G, { slow: { t: 0, scale: 1 }, hitstop: 0, cine: 0, coins: 5 });
-    do { G.world?.dispose(); G.world = new World(); G.world.ensure(-9, 24); } while (![...G.world.lanes.values()].some(l => l.type === 'road' && l.i < 7 && G.world.lane(l.i - 1).type === 'ground'));
+    do { G.world?.dispose(); RUN.seed = newSeed(); RUN.open = null; G.world = new World(); G.world.ensure(-9, 24); } while (![...G.world.lanes.values()].some(l => l.type === 'road' && l.i < 7 && G.world.lane(l.i - 1).type === 'ground'));
     const road = [...G.world.lanes.values()].filter(l => l.type === 'road' && G.world.lane(l.i - 1).type === 'ground').sort((a, b) => a.i - b.i)[0];
     G.player = new Player('frog');
     G.player.pos.set(0, 0, road.z + 1.5); G.player.road = road;
@@ -482,7 +508,8 @@ function frame(now) {
   if (live || !G.running) G.time += dt;
   tickSurfaces(G.time);
   const over = G.running && G.player?.dead; audio.hush = !!(over && G.player.shown);
-  if (G.world && G.player) updateMusic(over ? 'DEATH' : G.mission ? 'MISSION' : G.running ? G.world.theme(laneOf(G.player.pos.z)).name : 'ROADS', { heat: G.player.has('fury') || C.combo >= 10 ? 2 : C.combo >= 4 ? 1 : 0, slow: (G.slow?.t ?? 0) > 0, quiet: !live });
+  if (G.world && G.player) updateMusic(over ? 'DEATH' : G.mission && !G.mini?.quiet ? 'MISSION' : G.running ? (G.world.theme(laneOf(G.player.pos.z)).track ?? G.world.theme(laneOf(G.player.pos.z)).name) : 'ROADS', { heat: G.player.has('fury') || C.combo >= 10 ? 2 : C.combo >= 4 ? 1 : 0, slow: (G.slow?.t ?? 0) > 0, quiet: !live, fade: 1 - (G.running ? G.calm ?? 0 : 0) });
+  humFrame();
 
   if (live) {
     const p = G.player;
@@ -507,21 +534,23 @@ function frame(now) {
 
     G.world.ensure(p.maxLane - 11, p.maxLane + 34);
     G.world.update(wdt);
-    p.update(pdt);
+    updateBench(dt); updateGraves(pdt); updateRival(pdt);
+    if (resting()) updateRest(dt); else p.update(pdt);
     updateCombat(pdt);
     updateActions(pdt);
     updatePhysics(wdt * (G.freeze > 0 ? 0 : 1));
-    updateRoller(wdt, Math.min(1, p.maxLane / 220), Math.min(1, G.lifePace ?? 1)); updateWedding(wdt); updatePinball(pdt);
+    updateRoller(wdt, Math.min(1, p.maxLane / 220), Math.min(1, G.creep ?? G.lifePace ?? 1)); updateWedding(wdt); updatePinball(pdt);
     updateCombos(pdt); updateFuneral(wdt);
     if (!p.dead && !p.rewinding) tick(dt, rollerGap());
 
+    updateBackrooms(dt, wdt * G.worldScale, letGo);
     // genre changes
-    const theme = G.world.theme(laneOf(p.pos.z));
+    let theme = G.world.theme(laneOf(p.pos.z)); if (theme.drop && !G.under) theme = lastTheme ?? theme; // you don't know yet
     if (theme !== lastTheme) {
       visit('worlds', theme.name);
-      if (lastTheme) { toast(theme.name, 2); sfx.ding(); }
+      if (lastTheme && !theme.quiet && !lastTheme.quiet) { toast(theme.name, 2); if (!theme.drop) sfx.ding(); }
       if (theme.pitch) sfx.whistle();
-      if (theme.autoRun) setTimeout(() => { if (G.running && !G.player.dead) toast('HOLD DOWN TO STOP', 2.2); }, lastTheme ? 2100 : 4200);
+      if (theme.autoRun) setTimeout(() => { if (G.running && !G.player.dead) toast('HOLD ↓ TO STOP RUNNING', 3); }, lastTheme ? 2100 : 4200);
       const ride = theme.bike ? 'bicycle' : theme.ride; // some worlds lend you something to ride
       if (p.vehicle?.fromTheme && p.vehicle.kind !== ride) unequipVehicle();
       if (ride && !p.vehicle) equipVehicle(ride, 0, true);
@@ -529,11 +558,13 @@ function frame(now) {
       if (theme.mission && !p.dead) blastOff();
     }
     const cab = !p.dead && !G.mission && G.world.lane(laneOf(p.pos.z));
-    if (cab?.penalty && !p.dead && !p.rewinding && !p.riding && !p.dive && !p.flying && p.pos.y < 2) { takePenalty(cab); if (G.mission) return; }
-    if (cab?.altar?.state === 'wait' && !p.dead && !p.rewinding && !p.riding && !p.dive && !p.flying && p.pos.y < 2) { marry(cab); if (G.mission) return; }
+    // the penalty and the altar start anywhere along their row, and nobody gets past them: jump, ride or fly over and it starts when you land.
+    // The 0.3 is so that bumping into something standing on the row counts too
+    if ((theme.altar || theme.pitch || theme.play) && !G.mission && !p.dead && !p.rewinding && !p.riding && !p.dive && !p.flying && p.pos.y < 2) for (const l of G.world.lanes.values()) if ((l.penalty || l.altar?.state === 'wait' || l.play) && G.world.theme(l.i) === theme && p.pos.z < l.z + LANE / 2 + 0.3 && l.z - p.pos.z < 60) { (l.penalty ? takePenalty : l.play ? playHere : marry)(l); if (G.mission) return; break; }
+    const way = exitRow(), doors = way && GAMES.find(g => g.id === 'exit'); if (doors) { if (p.vehicle) unequipVehicle(); playGame(doors, r => tookExit(way, r)); return; } else if (way) tookExit(way, {});
     if (cab?.arcade && Math.abs(cab.arcade.x - p.pos.x) < 1.15 && Math.abs(cab.z - p.pos.z) < 1 && p.pos.y < 2) playArcade(cab);
 
-    updateChaos(dt, wdt * (G.freeze > 0 ? 0 : 1)); updateLife(dt, wdt * (G.freeze > 0 ? 0 : 1)); updateBoss(dt); updateMarket(pdt); updatePaper(wdt * (G.freeze > 0 ? 0 : 1));
+    updateChaos(dt, wdt * (G.freeze > 0 ? 0 : 1)); updateLife(dt, wdt * (G.freeze > 0 ? 0 : 1)); updateBoss(dt); updateMarket(pdt); updateAirport(pdt); updateFlatpakk(pdt); updatePaper(wdt * (G.freeze > 0 ? 0 : 1));
 
     // jelly hour: every lane wobbles
     if (G.jelly > 0) for (const l of G.world.lanes.values()) l.group.scale.set(1 + Math.sin(G.time * 8 + l.i) * 0.08, l.plan?.s ? 1 : 1 + Math.sin(G.time * 11 + l.i) * 0.5, 1); // ramps stay put, you are standing on them
@@ -543,16 +574,19 @@ function frame(now) {
     tmpTop.set(theme.skyTop); tmpBot.set(theme.skyBot);
     if (G.night > 0) { tmpTop.set(0x050518); tmpBot.set(0x1a1040); }
     if (G.disco > 0) { tmpTop.setHSL((G.time * 0.5) % 1, 1, 0.3); tmpBot.setHSL((G.time * 0.5 + 0.5) % 1, 1, 0.5); }
-    skyMat.uniforms.top.value.lerp(tmpTop, dt * 2);
-    skyMat.uniforms.bot.value.lerp(tmpBot, dt * 2);
+    const cut = G.cut ? 1 : dt * 2; G.cut = false;
+    dusk(tmpTop, tmpBot);
+    skyMat.uniforms.top.value.lerp(tmpTop, cut);
+    skyMat.uniforms.bot.value.lerp(tmpBot, cut);
     scene.fog.color.copy(skyMat.uniforms.bot.value);
     floor.material = groundMat(theme.tex);
-    floor.position.x = p.pos.x; floor.position.z = p.pos.z;
+    floor.position.x = p.pos.x; floor.position.z = p.pos.z; floor.visible = !p.falling;
     const dark = G.night > 0 || theme.name === 'SPACE';
     skyMat.uniforms.time.value = G.time;
     skyMat.uniforms.cloud.value = dark || theme.indoors || theme.name === 'THE FLOOR IS LAVA' ? 0 : 1;
-    sun.intensity += ((G.night > 0 ? 0.15 : G.disco > 0 ? 0.5 : theme.name === 'THE FLOOR IS LAVA' ? 1.3 : theme.name === 'SPACE' ? 2.1 : 2.7) - sun.intensity) * dt * 2;
-    hemi.intensity += ((G.night > 0 ? 0.25 : 0.8) - hemi.intensity) * dt * 2;
+    sun.intensity += ((G.night > 0 ? 0.15 : G.disco > 0 ? 0.5 : theme.name === 'THE FLOOR IS LAVA' ? 1.3 : theme.name === 'SPACE' ? 2.1 : theme.sun ?? theme.mood?.sun ?? 2.7) - sun.intensity) * cut;
+    hemi.intensity += ((G.night > 0 ? 0.25 : theme.mood?.hemi ?? 0.8) - hemi.intensity) * dt * 2;
+    updateMood(dt, theme);
     stars.material.opacity += ((dark ? 1 : 0) - stars.material.opacity) * dt * 2;
     mirrorBall.visible = G.disco > 0;
     discoLights.forEach((l, i) => {
@@ -562,12 +596,13 @@ function frame(now) {
     mirrorBall.position.copy(p.pos).add(new THREE.Vector3(0, 14, -14));
     mirrorBall.rotation.y += dt;
 
-    placeSun(p.pos.x, p.pos.z);
+    placeSun(p.pos.x, p.pos.z); duskLight(sun, rim, hemi);
     sky.position.copy(camera.position);
     stars.position.copy(camera.position);
 
     updateFx(wdt);
-    updateCamera(dt); updateMoons(dt);
+    if (resting()) restCamera(dt); else updateCamera(dt);
+    updateMoons(dt);
     updateHud(dt);
   } else if (!G.running) {
     titleScene(dt);
@@ -579,7 +614,7 @@ function frame(now) {
 const early = o => { const was = renderer.getRenderTarget(); renderer.setRenderTarget(composer.readBuffer); renderer.compile(o, camera, scene); renderer.setRenderTarget(was); }; early.n = 0;
 const { tidy, tall } = await warmUp(breathe, early), rides = warmRides(makeCharacter('frog'));
 await breathe(88);
-scene.add(rides, bossRig(), paperMesh(), warmMoon(), warmCombos(), warmFuneral());
+scene.add(rides, bossRig(), paperMesh(), warmMoon(), warmCombos(), warmFuneral(), shadowKinds(), warmBack());
 resetRoller(); showBoth();
 lensPass.enabled = true;
 // compile a model's shaders in the background, for the same buffer the game draws into

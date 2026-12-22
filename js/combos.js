@@ -12,12 +12,12 @@ import { addEnt, livingClones, operaPlaying } from './actions.js';
 // Two keys that do something together. Once found, a combo stays in the key list.
 export const COMBOS = [
   { id: 'moon', keys: ['G', 'K'], name: 'NEW MOON', desc: 'a car kicked by a giant stays up there.' },
-  { id: 'cowduck', keys: ['Q', 'M'], name: 'COW-DUCKS', desc: 'the cows that fall are partly ducks. They quack.' },
+  { id: 'cowduck', keys: ['Q', 'M'], name: 'COW-DUCKS', desc: 'the falling cows are part duck, and they quack.' },
   { id: 'fireworks', keys: ['C', 'X'], name: 'WENT WITH A BANG', desc: 'the clones go up and spell your score.' },
-  { id: 'statues', keys: ['D', 'Z'], name: 'STATUE GARDEN', desc: 'the traffic turns to stone. Push it about.' },
+  { id: 'statues', keys: ['D', 'Z'], name: 'STATUE GARDEN', desc: 'the traffic turns to stone, and you can push it about.' },
   { id: 'anvils', keys: ['K', 'A'], hold: true, name: 'ANVIL TORNADO', desc: 'the anvils come round with you.' },
-  { id: 'voice', keys: ['O', 'I'], name: 'VOICE FROM NOWHERE', desc: 'the traffic hears you, but can’t see you. It leaves.' },
-  { id: 'fuel', keys: ['J', 'P'], name: 'DOUBLE FUEL', desc: 'soda and gas. Up you go.' },
+  { id: 'voice', keys: ['O', 'I'], name: 'VOICE FROM NOWHERE', desc: 'the traffic can hear you but not see you, so it drives off.' },
+  { id: 'fuel', keys: ['J', 'P'], name: 'DOUBLE FUEL', desc: 'soda and gas together send you a lot higher.' },
 ];
 const KEY = 'crossanything.combos'; let found = new Set();
 try { found = new Set(JSON.parse(localStorage.getItem(KEY) ?? '[]')); } catch {}

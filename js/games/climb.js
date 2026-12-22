@@ -56,7 +56,7 @@ function makeCourse() {
 const PLACES = [
   { name: 'THE HILLS', land: [[0, 0x5a9a34], [0.3, 0x6f9c30], [0.48, 0xc88a28], [0.66, 0xb8602a], [0.82, 0xb4bfcc], [1.3, 0xbccad8]], dirt: 0x7d4e2c, deep: 0x543322, sky: { top: 0x4a9fe0, bot: 0xcfe9f2 }, plant: k => k > 0.62 ? snowTree() : tree('country') },
   { name: 'THE DESERT', land: [[0, 0xdcae62], [0.35, 0xd08a42], [0.7, 0xb4562e], [1.3, 0xc8763c]], dirt: 0x9a5830, deep: 0x6b3320, sky: { top: 0x4a96d6, bot: 0xf8dfb4 }, plant: () => Math.random() < 0.7 ? cactus() : tree('volcano') },
-  { name: 'THE FROZEN BIT', land: [[0, 0xc6d2df], [0.4, 0xaec2d8], [0.8, 0xd2dce8], [1.3, 0xbfcfe0]], dirt: 0x75808f, deep: 0x4a5464, sky: { top: 0x6f97c6, bot: 0xe6eef5 }, plant: () => snowTree() },
+  { name: 'THE SNOW', land: [[0, 0xc6d2df], [0.4, 0xaec2d8], [0.8, 0xd2dce8], [1.3, 0xbfcfe0]], dirt: 0x75808f, deep: 0x4a5464, sky: { top: 0x6f97c6, bot: 0xe6eef5 }, plant: () => snowTree() },
   { name: 'BEDTIME', land: [[0, 0x6d8a3e], [0.35, 0x8a7a4a], [0.7, 0x7a5570], [1.3, 0x5c4a80]], dirt: 0x5f3f3a, deep: 0x3a2836, sky: { top: 0x4b3d86, bot: 0xf6b088 }, plant: () => tree('country') },
 ].map(p => ({ ...p, land: p.land.map(([k, c]) => [k, new THREE.Color(c)]) }));
 let place = pick(PLACES);
@@ -106,12 +106,12 @@ function backdrop() {
 }
 
 // ---------- signs, painted once ----------
-const NOTES = ['50 M', '100 M', '150 M', '200 M', '250 M', 'BRIDGE (SORT OF)', 'GAS! GAS! GAS!', 'HEADS UP'];
+const NOTES = ['50 M', '100 M', '150 M', '200 M', '250 M', 'WEAK BRIDGE', 'GAS! GAS! GAS!', 'HEADS UP'];
 let notes = null;
 function sign(i) {
   if (!notes) {
     const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const x = c.getContext('2d'); x.textAlign = 'center'; x.textBaseline = 'middle';
-    NOTES.forEach((t, n) => { const X = n % 4 * 256, Y = (n >> 2) * 256; x.fillStyle = n > 4 ? '#ffc62e' : '#f4efe2'; x.fillRect(X, Y, 256, 256); x.fillStyle = '#23262f'; const w = t.split(' '), lines = n < 5 ? [t] : n === 5 ? ['BRIDGE', '(SORT OF)'] : w; let s = 92; do x.font = `${s -= 3}px "Lilita One", sans-serif`; while (Math.max(...lines.map(l => x.measureText(l).width)) > 226); lines.forEach((l, q) => x.fillText(l, X + 128, Y + 130 + (q - (lines.length - 1) / 2) * s)); });
+    NOTES.forEach((t, n) => { const X = n % 4 * 256, Y = (n >> 2) * 256; x.fillStyle = n > 4 ? '#ffc62e' : '#f4efe2'; x.fillRect(X, Y, 256, 256); x.fillStyle = '#23262f'; const w = t.split(' '), lines = n < 5 ? [t] : n === 5 ? ['BRIDGE', '(WEAK)'] : w; let s = 92; do x.font = `${s -= 3}px "Lilita One", sans-serif`; while (Math.max(...lines.map(l => x.measureText(l).width)) > 226); lines.forEach((l, q) => x.fillText(l, X + 128, Y + 130 + (q - (lines.length - 1) / 2) * s)); });
     const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; notes = new THREE.MeshStandardMaterial({ map, roughness: 0.7 });
   }
   return cloneVariant('climb sign ' + i, 1, () => {
@@ -252,7 +252,7 @@ function create(ctx) {
   function crash(hx, hy) {
     phase = 'crash'; end = 0; const w = world(hx, hy, 0.6); impactStar(w, 3.2); fireball(world(car.x, car.y), 1.1, 12); sparks(w, 14); smoke(world(car.x, car.y + 0.5), 8, 0x4a4a50, 0.7); flash(w, 0xffa040, 60);
     burst(w, { count: 26, color: [RED, CREAM, 0x1d1d20, 0xd9b98a], speed: 7, up: 6, size: 0.17, life: 1.1 }); sfx.bigKick(); sfx.crunch(); sfx.glass(); sfx.boom(); sfx.scream(); G.camShake = 1; G.hitstop = 0.12;
-    toast(pick(['THAT WAS YOUR HEAD', 'ROOF: NOT INCLUDED', 'WRONG WAY UP', 'PARKED IT', 'OW. OW. OW.']), 1.7);
+    toast(pick(['THAT WAS YOUR HEAD', 'THERE IS NO ROOF', 'WRONG WAY UP', 'PARKED IT', 'OW. OW. OW.']), 1.7);
     eject(clamp(car.vx, -3, 9) * 0.6 + rand(1, 3), rand(9, 11)); car.vy = 7; car.w = clamp(car.w, -3, 3) - 2.5;
     for (const q of wheels) { q.loose = { x: car.x + q.s * AXLE * cos(), y: car.y + q.s * AXLE * sin() + 0.4, vx: car.vx * 0.7 + q.s * rand(2, 5), vy: rand(6, 10) }; q.c.forEach(k => { k.visible = false; }); root.add(q.m); }
   }
@@ -308,7 +308,7 @@ function create(ctx) {
     if (phase === 'go') {
       if (car.x >= L) { phase = 'end'; end = 0; toast(pick(['TOP OF THE HILL', 'MADE IT', 'FLAG!']), 1.6); sfx.bigHorn(); sfx.jingle(); for (const z of [-2, 2]) burst(world(L, 4, z), { count: 45, color: [0xffe27a, 0xff5a8a, 0x3aa0e0, 0xffffff], speed: 7, up: 8, size: 0.16, life: 1.7, gravity: -9 }); }
       else if (t > LIMIT) game.done = { won: false, points: score(), coins: Math.min(10, got), text: `OUT OF TIME AT ${Math.round(far)} M` };
-    } else if ((end += real) > (phase === 'end' ? 1.7 : 2.1)) game.done = phase === 'end' ? { won: true, points: Math.min(2500, 1500 + Math.round(clamp(LIMIT - tEnd, 0, 20)) * 25 + flips * 200), coins: Math.min(10, got + 3), text: 'KING OF THE HILL' } : { won: false, points: score(), coins: Math.min(10, got), text: `${Math.round(far)} M, THEN GRAVITY` };
+    } else if ((end += real) > (phase === 'end' ? 1.7 : 2.1)) game.done = phase === 'end' ? { won: true, points: Math.min(2500, 1500 + Math.round(clamp(LIMIT - tEnd, 0, 20)) * 25 + flips * 200), coins: Math.min(10, got + 3), text: 'KING OF THE HILL' } : { won: false, points: score(), coins: Math.min(10, got), dead: 'hill' };
     if (phase === 'go') tEnd = t;
 
     // camera: beside the car, looking ahead, stepping back for big air
@@ -329,7 +329,8 @@ const SKY = { top: 0x4a9fe0, bot: 0xcfe9f2, near: 60, far: 210 };
 
 export default {
   id: 'climb', title: 'HILL TROUBLE', color: 0x56b83a, sky: SKY,
-  controls: [['Right', 'forward / lean forward'], ['Left', 'reverse / lean back']],
+  goal: 'Drive over the hills to the end. If you land on your roof, you die.',
+  controls: [['→', 'drive forward, and lean forward in the air'], ['←', 'reverse, and lean back in the air']],
   warm() {
     const g = group(backdrop(), cloneVariant('climb car', 1, body), cloneVariant('climb axle', 1, axle), cloneVariant('climb plank', 1, plank), cloneVariant('climb crate', 1, crate), cloneVariant('climb fossil', 1, fossil), cloneVariant('climb finish', 1, finishArch), new THREE.Mesh(COIL, COILM), new THREE.Mesh(CHEVRON, CHEVM), new THREE.Mesh(POOL, ROPE), new THREE.Mesh(POOL, groundMat('water')), coinMesh());
     g.add(new THREE.InstancedMesh(cloneVariant('climb plank', 1, plank).children[0].geometry, MATTE, 1)); for (let i = 0; i < NOTES.length; i++) g.add(sign(i)); return g;

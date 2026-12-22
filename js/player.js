@@ -12,6 +12,10 @@ import { rideAnimate, refitRide, crashRide, rewindRide } from './rides.js';
 import { railAhead } from './park.js';
 import { launch } from './physics.js';
 import { DEATHS as WED_DEATHS } from './wedding.js';
+import { BACK_DEATHS, carried } from './backrooms.js';
+import { DEATHS as AIR_DEATHS } from './airport.js';
+import { DEATHS as FLAT_DEATHS } from './flatpakk.js';
+import { NIGHT_DEATHS } from './nightdata.js';
 import { count, visit } from './record.js';
 import { pushStatue } from './combos.js';
 
@@ -27,8 +31,8 @@ export const STYLES = [
   { name: 'gallop', speed: 9, lean: 1.1, gallop: true },
 ];
 
-const SINKS = new Set(['water', 'lava', 'sauce', 'drain']); // deaths where you go under
-const GROUND_DUST = { cheese: 0xf6d58a, grass: 0xb9b48a, concrete: 0xcfccc4, rock: 0x7a6a62, moon: 0xb8b8c8, skate: 0xd8d2c4, carpet: 0xf3dcd8, playfield: 0xb9c6cc, officecarpet: 0x9aaeb2, lino: 0xe8e6da };
+const SINKS = new Set(['water', 'lava', 'sauce', 'drain', 'bags', 'dark']); // deaths where you go under
+const GROUND_DUST = { cheese: 0xf6d58a, grass: 0xb9b48a, concrete: 0xcfccc4, rock: 0x7a6a62, moon: 0xb8b8c8, skate: 0xd8d2c4, carpet: 0xf3dcd8, playfield: 0xb9c6cc, officecarpet: 0x9aaeb2, lino: 0xe8e6da, dampcarpet: 0xcdbf90, terrazzo: 0xe4e6e4, pine: 0xe6cfa8 };
 
 const DEATHS = {
   car: ['SPLAT', 'ROADKILL', 'BONK', 'YOU GOT HONKED'],
@@ -39,15 +43,17 @@ const DEATHS = {
   lava: ['CRISPY', 'THE FLOOR WAS LAVA'],
   sauce: ['EXTRA TOPPING', 'IN THE SAUCE', 'MARINARA TRENCH'],
   cutter: ['SLICED', 'EIGHT PIECES PLEASE', 'THIN CRUST'],
-  asteroid: ['LOST IN SPACE', 'BONK (IN SPACE)'],
+  hill: ['YOU LANDED ON YOUR ROOF', 'THE HILL WON', 'DOWNHILL FROM HERE'], space: ['THE PIZZA NEVER ARRIVED', 'YOU MISSED THE PLANET', 'FAILED DELIVERY'], dark: ['THE LIGHTS WENT OUT', 'YOU NEVER FOUND THE WAY OUT'], // in the minigames
+  asteroid: ['LOST IN SPACE', 'HIT BY A SPACE ROCK'],
   skater: ['WIPEOUT', 'BAILED', 'PAVEMENT TESTED'], scooter: ['SCOOTED', 'SHIN FIRST'], board: ['BAILED', 'TWO LEFT FEET'], sweeper: ['SWEPT UP', 'SPOTLESS'],
-  ...WED_DEATHS,
+  ...WED_DEATHS, ...NIGHT_DEATHS,
+  ...WED_DEATHS, ...BACK_DEATHS, ...AIR_DEATHS, ...FLAT_DEATHS,
   chair: ['LET GO', 'RESTRUCTURED', 'OUT OF OFFICE'], copier: ['COPIED', 'PAPER JAM', 'DOUBLE SIDED'], mail: ['RETURN TO SENDER', 'SIGNED FOR'], cooler: ['WATERED DOWN', 'HYDRATED'], meeting: ['MINUTED', 'THIS COULD HAVE BEEN AN EMAIL'],
   trolley: ['TROLLEYED', 'CLEAN UP ON LANE 4'], stack: ['PLEASE RETURN YOUR TROLLEY', 'STACKED'], pallet: ['DELIVERED', 'THIS WAY UP'], scrubber: ['MOPPED UP', 'SQUEAKY CLEAN'], scan: ['SOLD', 'NO REFUNDS', 'CHECKED OUT'],
 };
 
 const TRICKS = { // half turns, board flips, and what to shout
-  spin: { turns: 1, flips: 0, names: ['FULL SPIN', 'DIZZY SPELL', 'ROUND TRIP'] }, flip: { turns: 0, flips: 1, names: ['BOARD FLIP', 'PANCAKE', 'TOAST LANDED BUTTER UP'] },
+  spin: { turns: 1, flips: 0, names: ['FULL SPIN', 'DIZZY SPELL', 'ROUND TRIP'] }, flip: { turns: 0, flips: 1, names: ['BOARD FLIP', 'PANCAKE', 'STUCK THE LANDING'] },
   both: { turns: 1, flips: 1, names: ['THE WASHING MACHINE', 'EVERYTHING AT ONCE'] }, big: { turns: 2, flips: 1, names: ['CALL AN AMBULANCE', 'RETURN TO ORBIT'] },
 };
 const UP = new THREE.Vector3(0, 1, 0), lay = new THREE.Vector3(), tip = new THREE.Quaternion();
@@ -110,7 +116,7 @@ export class Player {
     const st = STYLES[this.style];
     for (const [k, v] of this.buffs) this.buffs.set(k, v - dt);
     this.grace -= dt; this.iframes -= dt; this.jumpWish -= dt;
-    if (this.dive) return;  // combat.js flies the dive kick
+    if (this.dive || this.falling) return;  // combat.js flies the dive kick
     if (this.riding) { this.tilt.identity(); this.floor = groundAt(this.pos.x, this.pos.z); this.trick = this.grind = null; }
     if (this.riding && rideUpdate(this, dt)) { this.collect(); this.animate(dt, false); return; }
 
@@ -146,9 +152,10 @@ export class Player {
     else this.vel.lerp(target, k);
 
     // ---- move, one axis at a time so trees block nicely ----
-    const nx = clamp(this.pos.x + this.vel.x * dt, -HALF_W, HALF_W);
+    const wantX = this.pos.x + this.vel.x * dt, nx = clamp(wantX, -HALF_W, HALF_W);
     if (!this.blocked(nx, this.pos.z)) this.pos.x = nx; else this.vel.x *= this.has('ball') ? -0.8 : 0;
-    const backLimit = -(this.maxLane - 4) * LANE;
+    if (wantX !== nx) { const hard = Math.abs(this.vel.x) > 9; if (hard) { sfx.thud(); this.squashV = 3; G.camShake = Math.max(G.camShake, 0.12); } this.vel.x *= this.has('ball') ? -0.8 : hard ? -0.45 : 0; this.dashT = 0; } // the edge of the map
+    const backLimit = -(this.maxLane - 4 - (this.looped ?? 0)) * LANE; // looped: sent back that many lanes (backrooms.js)
     const nz = Math.min(this.pos.z + this.vel.z * dt, Math.min(backLimit, LANE));
     if (!this.blocked(this.pos.x, nz)) this.pos.z = nz; else this.vel.z *= this.has('ball') ? -0.8 : 0;
 
@@ -261,7 +268,7 @@ export class Player {
       }
     } else if (this.grind) { // off the end
       const far = Math.abs(this.pos.z - this.grind.z); this.grind = null; this.onGround = false; this.air = 1; this.vy = Math.max(this.vy, 2.5); this.floor = y; this.rise = 0;
-      if (wheels && far > 1) addHit(Math.round(60 + far * 40), this.pos.clone(), pick(['GRIND', 'RAIL TOAST', 'SPARKLY SHINS']));
+      if (wheels && far > 1) addHit(Math.round(60 + far * 40), this.pos.clone(), pick(['GRIND', 'RAIL TOAST', 'NICE GRIND']));
     }
     if (this.grind && wheels) { this.grind.t += dt; const at = this.pos.clone(); if (Math.random() < dt * 40) sparks(at, 2); sfx.grind(); }
     this.lipT -= dt;
@@ -312,7 +319,7 @@ export class Player {
     if (lane && (this.has('fury') || this.wed)) { plough(lane, x); return false; }
     // in the air you clear anything that isn't tall. If you come down inside something you can walk out of it.
     const air = this.pos.y - this.floor > 0.25, here = laneOf(this.pos.z) === laneOf(z);
-    return !!lane?.obstacles.some(o => Math.abs(o.x - x) < o.r + 0.3 && !(air && heightOf(o) < 2.3) && !(here && Math.abs(o.x - this.pos.x) < o.r + 0.29));
+    return !!lane?.obstacles.some(o => Math.abs(o.x - x) < o.r + 0.3 && !(air && heightOf(o) < 2.3) && !(here && Math.abs(o.x - this.pos.x) < o.r + 0.29)) || !!lane?.solid?.(x, z, this);
   }
 
   jump() {
@@ -486,6 +493,8 @@ export class Player {
     if (cause === 'water' || cause === 'sauce') { sfx.splash(); burst(this.pos.clone().setY(0), { color: cause === 'sauce' ? 0xc83a20 : 0x9fe8ff, count: 30, speed: 3, up: 6 }); }
     else if (cause === 'drain') sfx.drain();
     else if (cause === 'lava') { sfx.splat(); burst(this.pos.clone(), { color: 0xff5a00, count: 30, glowy: true }); }
+    else if (cause === 'dark') sfx.dimming();
+    else if (cause === 'lodger') sfx.tucked();
     else if (cause === 'roller') {
       G.camShake = 0.8;
       if (chaser() === 'taxes') { sfx.audit(); sfx.stamp(); } else sfx.death();
@@ -507,7 +516,8 @@ export class Player {
       root.position.y -= dt * 1.5;
       if (this.deathCause === 'lava') root.scale.y = Math.max(0.05, root.scale.y - dt);
       root.rotation.y += dt * 5;
-    } else {
+    } else if (this.deathCause === 'lodger') carried(this, t, dt);
+    else {
       // fly into the camera lens, stick, then slide down the glass
       const dir = new THREE.Vector3(); cam.getWorldDirection(dir);
       const lens = cam.position.clone().addScaledVector(dir, 1.4).addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), -this.rig.height * 0.68); // face to the glass, not feet

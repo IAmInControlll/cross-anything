@@ -110,7 +110,7 @@ function limb(r0, r1, len) {
   for (let i = 0; i < p.count; i++) { const r = r0 + (r1 - r0) * min(1, max(0, -p.getY(i) / len)); p.setXYZ(i, p.getX(i) * r, p.getY(i), p.getZ(i) * r); }
   g.computeVertexNormals(); return g;
 }
-function makeTaxman() {
+export function makeTaxman() {
   const root = new THREE.Group(), ride = new THREE.Group(), body = new THREE.Group(); root.add(ride); ride.add(at(body, 0, 1.12, 0.1));
   const suit = mat({ map: pinstripe() }), skin = mat({ color: 0xe2b596, roughness: 0.65 }), white = mat({ color: 0xf4efe2 }), black = mat({ color: 0x1c1d22, roughness: 0.5 }), wood = mat({ color: 0x8a5a33, roughness: 0.55 }), dark = mat({ color: 0x5d3a20 }), brass = mat({ color: 0xe0b04a, metalness: 0.7, roughness: 0.3 }), red = mat({ color: 0xc8201c, roughness: 0.5 }), hair = mat({ color: 0x5a5148 });
   const add = (geo, m, x = 0, y = 0, z = 0, to = body) => { const o = at(new THREE.Mesh(geo, m), x, y, z); to.add(o); return o; };

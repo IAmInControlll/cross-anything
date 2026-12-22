@@ -1,3 +1,4 @@
+import { aside } from './seed.js';
 import { voices } from './voices.js';
 import { partySounds } from './partysounds.js';
 import * as THREE from 'three';
@@ -9,9 +10,9 @@ export function plastic(color, opts = {}) {
   const { unique, ...rest } = opts;
   const key = color + JSON.stringify(rest);
   if (!unique && matCache.has(key)) return matCache.get(key);
-  const m = new THREE.MeshPhysicalMaterial({
+  const m = aside(() => new THREE.MeshPhysicalMaterial({
     color, roughness: 0.62, metalness: 0, clearcoat: 0, clearcoatRoughness: 0.4, ...rest, ...(rest.clearcoat ? { clearcoat: rest.clearcoat * 0.4 } : {}), ...(rest.roughness !== undefined ? { roughness: Math.max(rest.roughness, 0.35) } : {}),
-  });
+  }));
   if (!unique) matCache.set(key, m);
   return m;
 }
@@ -363,6 +364,7 @@ const SFX = {
   paper: () => noise({ dur: 0.09, vol: 0.32, freq: 4200, f1: 2600, type: 'bandpass', q: 0.9 }),
   rumble: (k = 1) => { noise({ dur: 0.7, vol: 0.4 * k, freq: 170, f1: 90 }); tone({ type: 'sawtooth', f0: 46, f1: 40, dur: 0.6, vol: 0.12 * k }); },
 };
+export const soundDesk = () => (audio.unlocked ? { a: ctx(), out: master } : null); // for a sound that runs on by itself: see backsound.js
 export const addSfx = make => { for (const [k, f] of Object.entries(make({ tone, noise, sing: SFX.sing }))) sfx[k] = throttle(k, f); }; // more sounds, from other files
 export const sfx = Object.fromEntries(Object.entries(SFX).map(([k, f]) => [k, throttle(k, f, { scream: 0.3, roar: 0.6, groan: 0.6, yell: 0.5, race: 0, motor: 0 }[k] ?? 0.045)]));
 
@@ -400,16 +402,22 @@ const TRACKS = {
   // a bossa nova for photocopiers, and something nobody asked for coming out of the ceiling
   OFFICE: { bpm: 104, root: 43, scale: [0, 2, 3, 5, 7, 9, 10], bass: '0...4.0.3...7.3.', lead: ['7..9..8...7.....', '7..9..11..9.....', '10..9..8..7..6..', '7.....4.........'], wave: 'triangle' },
   SUPERMARKET: { bpm: 112, root: 48, scale: [0, 2, 4, 5, 7, 9, 11], bass: '0..4..0.5..2..4.', lead: ['9...7.9.11..9...', '8...7.8.10......', '9...11..14..11..', '12..11..9...7...'], wave: 'sine' },
+  // hold music, and something cheerful in a language nobody speaks
+  AIRPORT: { bpm: 100, root: 45, scale: [0, 2, 4, 5, 7, 9, 11], bass: '0.....4.5.....3.', lead: ['11....9.7.......', '8....7..4.......', '9....8..7..5....', '4...5...7.......'], wave: 'sine' },
+  'FLATP\u00c5KK': { bpm: 122, root: 43, scale: [0, 2, 3, 5, 7, 9, 10], bass: '0..0..4.3..3..4.', lead: ['7.9.10..9.7.6...', '7.9.10..11..9...', '11..10..9.7.9.6.', '7...4...7.......'], wave: 'triangle' },
+  'THE WAITING ROOM': { bpm: 76, soft: true, root: 48, scale: [0, 2, 4, 5, 7, 9, 11], bass: '0.......4.......', lead: ['4...6...9.......', '8.....7.6.......', '5...7...9.......', '8...............'], wave: 'sine' },
+  // four notes a minute, somewhere behind the building
+  'EARLY MORNING GAS STATION': { bpm: 50, bare: true, root: 38, scale: [0, 2, 3, 7, 8], bass: '0...............', lead: ['................', '........7.......', '................', '....6...........'], wave: 'sine' },
   SPACE: { bpm: 88, root: 41, scale: [0, 2, 4, 6, 7, 9, 11], bass: '0.......4.......', lead: ['7...11..9.......', '13......11......', '7...9...11..14..', '13..............'], wave: 'sine' },
 };
 let bus = null, lp = null, step = 0, nextT = 0, playing = '';
 const parse = str => { const out = []; for (let i = 0; i < str.length; i++) { const two = str.slice(i, i + 2); if (/^1\d$/.test(two)) { out.push(+two, null); i++; } else out.push(str[i] === '.' ? null : +str[i]); } return out; };
 for (const t of Object.values(TRACKS)) { t.bass = parse(t.bass); t.lead = t.lead.map(parse); }
-export function updateMusic(world, { heat = 0, slow = false, quiet = false } = {}) {
+export function updateMusic(world, { heat = 0, slow = false, quiet = false, fade = 1 } = {}) {
   if (!audio.unlocked || !TRACKS[world]) return;
   const a = ctx();
   if (!bus) { bus = a.createGain(); lp = a.createBiquadFilter(); lp.type = 'lowpass'; bus.gain.value = 0; bus.connect(lp).connect(master); }
-  bus.gain.setTargetAtTime(!audio.music ? 0 : quiet ? 0.25 : 0.55, a.currentTime, 0.15);
+  bus.gain.setTargetAtTime((!audio.music ? 0 : quiet ? 0.25 : 0.55) * fade, a.currentTime, 0.15);
   lp.frequency.setTargetAtTime(slow ? 380 : quiet ? 900 : 9000, a.currentTime, 0.06);
   if (playing !== world) { playing = world; step = 0; }
   if (nextT < a.currentTime) nextT = a.currentTime + 0.05;
@@ -420,6 +428,7 @@ export function updateMusic(world, { heat = 0, slow = false, quiet = false } = {
       const b = t.bass[i], l = t.lead[bar % 4][i];
       if (b != null) tone({ type: 'triangle', f0: hz(b), dur: len * 2.2, vol: 0.3, when, dest });
       if (l != null) tone({ type: t.wave, f0: hz(l + t.scale.length), dur: len * 2.6, vol: t.wave === 'sine' || t.wave === 'triangle' ? 0.13 : 0.05, when, dest });
+      if (t.bare) { step++; nextT += len; continue; }
       if (t.soft) { if (i % 4 === 2) for (const k of [2, 4]) tone({ type: 'sine', f0: hz((b ?? [0, 4, 2, 0][i >> 2]) + k + t.scale.length), dur: len * 3, vol: 0.05, when, dest }); step++; nextT += len; continue; } // no drums at a funeral
       if (i % 8 === 0 || (heat > 1 && i === 6)) tone({ type: 'sine', f0: 130, f1: 42, dur: 0.16, vol: 0.4, when, dest });
       if (i % 8 === 4) noise({ dur: 0.12, vol: 0.12 + heat * 0.03, freq: 1900, type: 'bandpass', q: 0.7, when, dest });

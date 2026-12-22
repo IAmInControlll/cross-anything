@@ -1,3 +1,4 @@
+import { aside } from './seed.js';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { G, clamp, shuffle } from './game.js';
@@ -16,7 +17,7 @@ const both = f => [-1, 1].map(f);
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 const geos = new Map();
-const memo = (key, make) => { if (!geos.has(key)) { spent(); geos.set(key, make()); built++; } return geos.get(key); };
+const memo = (key, make) => { if (!geos.has(key)) { spent(); geos.set(key, aside(make)); built++; } return geos.get(key); };
 // Sculpting everyone takes seconds, so on the menu it is done a few milliseconds at a time. When a slice has used up its
 // time it is abandoned with LATER; everything finished so far is kept, so the next try starts from there.
 const LATER = Symbol('later'); let until = 0, built = 0;

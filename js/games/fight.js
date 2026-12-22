@@ -185,9 +185,9 @@ function cooCrew() { // three pigeons, stacked, looking for trouble
 }
 // tell: what to do about it. smash and throw can be blocked, charge and stomp have to be jumped
 const FOES = [
-  { id: 'gary', name: 'GARY, DOUBLE PARKED', short: 'GARY', make: gary, tall: 2.3, wide: 0.6, bits: [0xb8501c, 0xf0ead8, 0xc23238], moves: ['smash', 'charge', 'smash', 'throw'], won: 'PARKING DISPUTE SETTLED', lost: 'GARY PARKS WHERE HE LIKES', hi: 'THAT IS MY SPACE',
+  { id: 'gary', name: 'GARY THE PARKER', short: 'GARY', make: gary, tall: 2.3, wide: 0.6, bits: [0xb8501c, 0xf0ead8, 0xc23238], moves: ['smash', 'charge', 'smash', 'throw'], won: 'PARKING DISPUTE SETTLED', lost: 'GARY PARKS WHERE HE LIKES', hi: 'THAT IS MY SPACE',
     shot: () => group(at(hoop(0.27, 0.11, 0x1c1c1f, MATTE, 10, 22), 0, 0, 0), at(tube(0.17, 0.17, 0.12, 0xb8bcc2, PAINT, 12), 0, 0, 0, PI / 2)) },
-  { id: 'soup', name: 'SOUP MACHINE, ANGRY', short: 'SOUP MACHINE', make: souper, tall: 2.8, wide: 0.75, bits: [0xe8882c, 0xd8b048, 0xe8e2d0], moves: ['stomp', 'smash', 'throw', 'smash'], won: 'REFUND RECEIVED', lost: 'NO REFUNDS', hi: 'EXACT CHANGE ONLY',
+  { id: 'soup', name: 'ANGRY SOUP MACHINE', short: 'SOUP MACHINE', make: souper, tall: 2.8, wide: 0.75, bits: [0xe8882c, 0xd8b048, 0xe8e2d0], moves: ['stomp', 'smash', 'throw', 'smash'], won: 'REFUND RECEIVED', lost: 'NO REFUNDS', hi: 'EXACT CHANGE ONLY',
     shot: () => group(at(tube(0.17, 0.17, 0.42, 0xd06a30, GLOSS), 0, 0, 0), at(tube(0.175, 0.175, 0.05, 0xc4c8cc, PAINT), 0, 0.2, 0), at(tube(0.175, 0.175, 0.05, 0xc4c8cc, PAINT), 0, -0.2, 0)) },
   { id: 'coo', name: 'THE COO CREW', short: 'THE COO CREW', make: cooCrew, tall: 3.1, wide: 0.5, bits: [0x7d8796, 0xb8c0cc, 0x4f7d72], moves: ['smash', 'throw', 'charge', 'smash'], won: 'GANG DISBANDED', lost: 'PIGEONS RUN THIS STREET', hi: 'THIS IS OUR BENCH',
     shot: () => group(at(slab(0.5, 0.42, 0.16, 0xc98a45, MATTE, 0.06), 0, 0, 0), at(slab(0.42, 0.34, 0.18, 0xf0d8a8, MATTE, 0.05), 0, 0, 0)) },
@@ -462,7 +462,7 @@ function create(ctx) {
       S.clock -= dt; control(dt); if (S.phase === 'fight') think(dt); if (S.phase === 'fight') { ride(dt); flying(dt); }
       const near = 0.85 + foe.wide, dx = it.x - me.x;
       if (S.phase === 'fight' && abs(dx) < near && me.y < foe.tall * 0.55 && it.st !== 'down' && !(it.st === 'act' && it.move === 'charge') && !S.bus) { const s = sign(dx) || 1, o = near - abs(dx); me.x -= s * o * 0.6; it.x += s * o * 0.4; if (abs(it.x) >= EDGE) me.x -= s * o * 0.4; }
-      if (S.phase === 'fight' && S.clock <= 0) { phase('over'); S.time = true; S.won = me.hp > it.hp; set(S.won ? me : it, 'win'); set(S.won ? it : me, 'dizzy'); me.vx = it.vx = 0; toast(S.won ? 'TIME: YOU WIN' : 'TIME', 1.5); sfx.bell(); street.crowd.cheer(1); }
+      if (S.phase === 'fight' && S.clock <= 0) { phase('over'); S.time = true; S.won = me.hp > it.hp; set(S.won ? me : it, 'win'); set(S.won ? it : me, 'dizzy'); me.vx = it.vx = 0; toast(S.won ? 'YOU WIN ON TIME' : 'TIME', 1.5); sfx.bell(); street.crowd.cheer(1); }
       if (S.clock < 8 && Math.ceil(S.clock) !== S.tick && S.clock > 0) { S.tick = Math.ceil(S.clock); sfx.bell(); }
     } else { over(dt); if (S.bus) ride(dt); flying(dt); const w = S.won ? me : it, f = S.won ? it : me; if (w.st !== 'win' && (f.landed || S.time) && w.y <= 0) { const d = S.won && !S.time ? 0.2 - w.x : 0; if (abs(d) > 0.25 && S.pt < 1.9) { if (w.st !== 'idle') set(w, 'idle'); w.face = sign(d); w.vx = w.face * 6; } else { set(w, 'win'); w.vx = 0; if (S.won) sfx.jingle(); } } else if (w.st !== 'win') w.vx *= Math.exp(-6 * dt); // steps aside so you can see the damage
       if (S.time) { me.vx = it.vx = 0; } }
@@ -492,7 +492,8 @@ function create(ctx) {
 
 export default {
   id: 'fight', title: 'ROAD RAGE', color: 0xc8302e, sky: { top: 0x3f7fc0, bot: 0xf2d3a4, near: 45, far: 120 },
-  controls: [['Arrows', 'move'], ['Space', 'jump'], ['K', 'punch'], ['L', 'kick'], ['Down', 'block'], ['J', 'special']],
+  goal: 'Win the fight before the time runs out.',
+  controls: [['← →', 'move'], ['Space', 'jump'], ['↓', 'block'], ['K', 'punch'], ['L', 'kick'], ['J', 'special move, when the bar is full']],
   warm() {
     street ??= buildStreet(); const g = new THREE.Group(), t = tells(); g.add(street, t.BLOCK, t.JUMP, cloneVariant('fight sign', 1, signModel), new THREE.Mesh(ORB, GOLD));
     for (const f of FOES) g.add(f.make().root, cloneVariant('fight shot ' + f.id, 1, f.shot));

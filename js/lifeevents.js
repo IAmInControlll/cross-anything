@@ -13,6 +13,8 @@ import { working } from './work.js';
 import { busy } from './sixseven.js';
 import { PROPS, copy, MUM } from './lifeprops.js';
 import { list } from './record.js';
+import { wave } from './wave.js';
+import { terms, dealDue, dealGo } from './terms.js';
 
 // Life happens while you are busy running from Death. One event at a time, a few seconds each.
 // Each entry in LIFE starts an event and returns { update(dt, slow), keys, key(k), stop() }:
@@ -51,6 +53,15 @@ function hint(list, line = '') { // what to press, and what is being said to you
 const unhint = () => { hinted = ''; tip.hidden = true; };
 function show(html, cls) { sheet.className = cls; sheet.innerHTML = html; sheet.hidden = false; }
 
+// a call you have answered: the big phone shrinks into the corner where the map is, and what they say goes in a bubble beside it
+const bubble = document.createElement('div'); bubble.id = 'callSays'; bubble.hidden = true; box.append(bubble);
+function pickUp() {
+  const m = document.getElementById('map').getBoundingClientRect(), r = m.height ? m : { left: 16, right: 180, top: innerHeight - 330, height: 316, width: 164 }, h = sheet.firstChild.offsetHeight;
+  sheet.classList.add('small'); Object.assign(sheet.style, { left: `${r.left + r.width / 2}px`, top: `${r.top + r.height / 2}px`, scale: r.height / h }); sheet.querySelector('small').textContent = 'on the phone'; sheet.querySelector('.scr>p').textContent = 'to you';
+  bubble.style.left = `${r.right + 26}px`; bubble.style.bottom = `${innerHeight - r.top - r.height * 0.45}px`; document.body.classList.add('onCall');
+}
+function hangUp() { if (!document.body.classList.contains('onCall')) return; document.body.classList.remove('onCall'); bubble.hidden = sheet.hidden = true; for (const k of ['left', 'top', 'scale']) sheet.style[k] = ''; }
+
 // ---------------- helpers ----------------
 const put = o => { G.scene.add(o); S.things.push(o); return o; };
 const drop = o => { if (!o) return; G.scene.remove(o); const i = S?.things.indexOf(o) ?? -1; if (i >= 0) S.things.splice(i, 1); };
@@ -80,46 +91,55 @@ function headSize(rig) { // half its width and height, once per character
 }
 
 // ======================= the events =======================
+// what the events in files of their own (wave.js, terms.js) get to work with
+const K = { put, drop, over, kicked, away, bowl, hint, show, sheet, stroll: s => { G.scene.add(s.g); strays.push(s); }, get face() { return FACE; } };
 const LIFE = {
+  wave: wave(K), terms: terms(K),
   // ---------- your mum rings ----------
   mum: { go() {
     const ASK = [['Are you eating properly?', 'a'], ['Have you got a coat on?', 'a'], ['That isn’t traffic, is it?', 'd'], ['You’re not near a road?', 'a'], ['Is somebody chasing you?', 'd'], ['Did you get my email?', 'a'], ['Am I on speaker?', 'd'], ['Are you sitting down?', 'a'], ['Is this a bad time?', 'd']];
+    const HANDSET = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6.6 10.8c1.500 2.800 3.800 5.100 6.600 6.600l2.200-2.200c.3-.3.7-.4 1-.2 1.100.4 2.300.6 3.600.6.600 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.600 21 3 13.400 3 4c0-.6.4-1 1-1h3.500c.6 0 1 .4 1 1 0 1.200.2 2.400.6 3.600.1.3 0 .7-.2 1z"/></svg>';
+    const HELLO = ['Hello love, it’s only me.', 'Oh, you’re alive then.', 'Finally! I’ve been ringing all day.', 'Hello? Is this thing on?', 'It’s your mother. I won’t keep you.', 'I had a feeling something was chasing you.'], BYE = { all: 'Good. Love you. Look both ways.', some: 'We’ll talk about this on Sunday.', none: 'I’m not angry, I’m just disappointed.' };
+    const say = (text, keys = []) => { bubble.innerHTML = `<p>${text}</p>${keys.length ? `<div class="keyhint">${caps(keys)}</div>` : ''}`; bubble.hidden = false; bubble.style.animation = 'none'; void bubble.offsetWidth; bubble.style.animation = ''; sfx.push(); };
     const AGAIN = ['mobile', 'she knows you hung up'];
     let phase = '', t = 0, n = 0, beep = 0, asks = [], right = 0, cur = null, phone = null, cloud = null;
     const face = () => `<img src="${MUM}" alt="">`;
     const ring = () => {
       phase = 'ring'; t = 0; beep = 0; G.lifePace = 0.3; unhint();
-      show(`<div class="phone"><div class="scr"><small>${AGAIN[n]}</small><h2>Mum</h2><div class="who">${face()}</div><p>${n ? 'calling again' : 'is calling'}</p><div class="btns"><span class="no"><i></i></span><span class="yes"><i></i></span></div><div class="keyhint"><span><b>D</b> decline</span><span><b>A</b> answer</span></div></div></div>`, 'mum');
+      show(`<div class="phone"><div class="scr"><small>${AGAIN[n]}</small><h2>Frog’s mum</h2><div class="who">${face()}</div><p>${n ? 'calling again' : 'is calling'}</p><div class="btns"><span class="no">${HANDSET}</span><span class="yes">${HANDSET}</span></div><div class="keyhint"><span><b>D</b> decline</span><span><b>A</b> answer</span></div></div></div>`, 'mum');
     };
     const talk = () => {
-      phase = 'talk'; sheet.hidden = true; G.lifePace = 0.75; asks = shuffle(ASK).slice(0, 3); phone = put(copy(PROPS.phone)); G.handsFull = true; next();
+      pickUp(); G.lifePace = 0.75; asks = shuffle(ASK).slice(0, 3); phone = put(copy(PROPS.phone)); G.handsFull = true; phase = 'hello'; t = 0; unhint(); say(P().species === 'frog' ? pick(HELLO) : pick(['Hello love. You sound different.', 'That’s not my Frog. Well, you’ll do.', 'You’re not Frog. Are you eating, though?']));
     };
-    const next = () => { cur = asks.pop(); t = 0; if (!cur) { drop(phone); G.handsFull = false; if (right === 3) { P().grace = max(P().grace, 6); over('SHE BELIEVED ALL OF IT', 2000); } else if (right) over('WE’LL TALK ON SUNDAY', 500); else sulk('SHE’S JUST DISAPPOINTED'); return; } sfx.natter(330, 7); hint([['A', 'yes, mum'], ['D', 'no, mum']], `“${cur[0]}”`); };
+    const next = () => { t = 0; cur = asks.pop(); if (cur) { phase = 'talk'; say(cur[0], [['A', 'yes'], ['D', 'no']]); } else { phase = 'bye'; say(right === 3 ? BYE.all : right ? BYE.some : BYE.none); } };
+    const done = () => { drop(phone); G.handsFull = false; hangUp(); if (right === 3) { P().grace = max(P().grace, 6); over('SHE BELIEVED ALL OF IT', 2000); } else if (right) over('SHE HAS HER DOUBTS', 500); else sulk('SHE’S JUST DISAPPOINTED'); };
     const sulk = text => { phase = 'sulk'; t = 0; sheet.hidden = true; G.lifePace = 1; toast(text, 2.2); cloud = put(copy(PROPS.guilt)); cloud.scale.setScalar(0.01); P().drag = 0.72; hint([['A', 'say sorry']], 'Guilt slows you down.'); };
     ring();
     return {
-      get keys() { return phase === 'sulk' ? 'a' : phase === 'gap' || phase === 'police' ? '' : 'ad'; },
+      get keys() { return phase === 'sulk' ? 'a' : phase === 'gap' || phase === 'police' || phase === 'hello' || phase === 'bye' ? '' : 'ad'; },
       key(k) {
         if (phase === 'ring') {
           if (t < 0.35) return; // you were already pressing it
           if (k === 'a') { sfx.boot(); talk(); return; }
           sfx.flat(); sheet.hidden = true;
-          if (n++) { textFrom('Mum', MUM, 'Fine.'); sulk('SHE’S JUST DISAPPOINTED'); } else { phase = 'gap'; t = 0; G.lifePace = 1; textFrom('Mum', MUM, 'Did you just hang up on me?'); }
+          if (n++) { textFrom('Frog’s mum', MUM, 'Fine.'); sulk('SHE’S JUST DISAPPOINTED'); } else { phase = 'gap'; t = 0; G.lifePace = 1; textFrom('Frog’s mum', MUM, 'Did you just hang up on me?'); }
         } else if (phase === 'talk') { const ok = k === cur[1]; if (ok) { right++; sfx.ding(); } else { sfx.wrong(); popup(P().pos.clone().setY(2.2), 'WRONG ANSWER'); } next(); }
-        else if (phase === 'sulk') { sfx.natter(330, 4); over('SHE’S BRINGING SOUP', 300); }
+        else if (phase === 'sulk') { sfx.ding(); over('SHE’S BRINGING SOUP', 300); }
       },
       update(dt) {
         const p = P(); t += dt;
         if (phase === 'ring') {
           sheet.style.setProperty('--in', min(1, t / 7).toFixed(3)); if ((beep -= dt) <= 0) { beep = 1.5; sfx.ring(); }
           if (t > 7.5) { // rang out: she assumes the worst
-            phase = 'police'; t = 0; sheet.hidden = true; G.lifePace = 1; textFrom('Mum', MUM, 'No answer so I’ve rung the police x'); toast('SHE REPORTED YOU MISSING', 2.2); sfx.siren();
+            phase = 'police'; t = 0; sheet.hidden = true; G.lifePace = 1; textFrom('Frog’s mum', MUM, 'No answer so I’ve rung the police x'); toast('SHE REPORTED YOU MISSING', 2.2); sfx.siren();
             const cars = G.world.allMovers().filter(({ m, l }) => m.kind === 'car' && m.type !== 'police' && l.z < p.pos.z + 3 && l.z > p.pos.z - 24).slice(0, 9);
             for (const { m, l } of cars) { l.group.remove(m.mesh); const v = makeVehicle('police', l.dir); m.wheels = null; Object.assign(m, { mesh: v.mesh, w: v.w, h: v.h, d: v.d, siren: v.siren, type: 'police', mass: v.mass, hp: v.hp, score: v.score }); m.mesh.position.x = m.x; l.group.add(m.mesh); }
           }
         } else if (phase === 'gap') { if (t > 1.7) ring(); }
         else if (phase === 'police') { if (t > 3) over(''); }
-        else if (phase === 'talk') { if (t > 3.6) { sfx.wrong(); next(); if (phase !== 'talk') return; } hold(); }
+        else if (phase === 'hello') { if (t > 2.6) next(); hold(); }
+        else if (phase === 'bye') { if (t > 2.2) done(); else hold(); }
+        else if (phase === 'talk') { if (t > 4.2) { sfx.wrong(); next(); } hold(); }
         else if (phase === 'sulk') {
           const k = min(1, t * 3) * min(1, max(0.01, 8 - t) * 2); cloud.scale.setScalar(k * p.scale); cloud.position.lerp(V(p.pos.x, p.pos.y + (p.rig.height + 1.15) * p.scale + sin(t * 2) * 0.06, p.pos.z), t < 0.1 ? 1 : near(9, dt));
           if (Math.random() < dt * 45) burst(cloud.position.clone().add(V(rand(-0.7, 0.7), -0.2, rand(-0.3, 0.3))), { count: 1, color: 0x9fc4dc, speed: 0.2, up: -4, size: 0.045, life: 0.45, gravity: -14 });
@@ -139,19 +159,19 @@ const LIFE = {
     let phase = 'due', t = 0, knock = 0, thing = null, left = 0, y = 0; const n = G.coins;
     G.lifePace = 0.3;
     show(`<div class="letter"><small>By hand, at speed</small><h2>Rent</h2><p>Dear tenant,</p><p>It is due. It was due yesterday too.</p><p class="sum">You owe: <b>whatever you’ve got</b></p><p class="sum">You have: <b>${n} coin${n === 1 ? '' : 's'}</b></p><p>The boiler is your problem.</p><p class="sig">Your landlord</p><div class="due">Due</div><div class="keyhint"><span><b>P</b> pay</span><span><b>N</b> not today</span></div></div>`, 'rent');
-    const evict = text => { phase = 'out'; t = 0; left = 9; G.lifePace = 1; sheet.hidden = true; toast(text, 2); sfx.bigHorn(); hint([['K', 'kick your things']], 'Everything you own is on its way down.'); };
+    const evict = text => { phase = 'out'; t = 0; left = 9; G.lifePace = 1; sheet.hidden = true; toast(text, 2); sfx.bigHorn(); hint([['K', 'kick your things']], 'Your landlord is throwing your things out.'); };
     return {
       get keys() { return phase === 'due' ? 'pn' : ''; },
       key(k) {
         if (t < 0.35) return;
         if (k === 'n') return evict('EVICTED');
-        if (!n) return evict('WITH WHAT? EVICTED');
+        if (!n) return evict('YOU COULDN’T PAY');
         const p = P(); burst(p.pos.clone().setY(p.pos.y + 1), { count: min(60, 8 + n * 3), color: [0xffe27a, 0xffb52e], speed: 3, up: 11, size: 0.12, life: 1.3 }); sfx.till(); G.coins = 0; p.updateNecklace();
-        phase = 'home'; t = 0; G.lifePace = 1; sheet.hidden = true; p.grace = max(p.grace, 8); p.iframes = max(p.iframes, 8); toast('A ROOF OVER YOUR HEAD', 2); hint([], 'Nothing can hit you while you have a roof.'); thing = put(copy(PROPS.roof)); y = 7;
+        phase = 'home'; t = 0; G.lifePace = 1; sheet.hidden = true; p.grace = max(p.grace, 8); p.iframes = max(p.iframes, 8); toast('YOU PAID THE RENT', 2); hint([], 'Nothing can hit you while you have a roof.'); thing = put(copy(PROPS.roof)); y = 7;
       },
       update(dt) {
         const p = P(); t += dt;
-        if (phase === 'due') { if ((knock -= dt) <= 0) { knock = 2.4; sfx.knock(); G.camShake = max(G.camShake, 0.3); } if (t > 8) evict('TOO LATE. EVICTED'); }
+        if (phase === 'due') { if ((knock -= dt) <= 0) { knock = 2.4; sfx.knock(); G.camShake = max(G.camShake, 0.3); } if (t > 8) evict('YOU’VE BEEN EVICTED'); }
         else if (phase === 'home') { // it drops into place, then the lease runs out
           y += (0 - y) * near(7, dt); const s = p.scale, h = headSize(p.rig), lift = (p.rig.head.getWorldPosition(palm).y - p.pos.y) + h.top * s + 0.28 * s, gone = max(0, t - 7.6);
           thing.position.set(p.pos.x, p.pos.y + lift + y + gone * gone * 60, p.pos.z); thing.scale.setScalar(s * 0.85); thing.rotation.set(-clamp(p.vel.z, -9, 9) * -0.012, p.yaw, -clamp(p.vel.x, -9, 9) * 0.02);
@@ -169,7 +189,7 @@ const LIFE = {
   // ---------- somebody you were at school with ----------
   school: { can: () => [...ready].some(s => s !== P().species && s !== 'dogsitter'), go() {
     const p = P(), kind = pick([...ready].filter(s => s !== p.species && s !== 'dogsitter')), rig = makeCharacter(kind), who = pick(['GAZ', 'BIG TINA', 'LITTLE PAUL', 'THAT ONE WHO ATE GLUE', 'STINKY STEVE', 'HEAD GIRL HELEN']), low = rand(150, 290);
-    const LINES = shuffle(['So what do you do now?', 'You haven’t changed at all!', 'Remember Mr Pemberton? Dead.', 'I’m in tiles now. Wall AND floor.', 'We should do a reunion!', 'Are you still into frogs?', 'I’ve got four kids and a boat.', 'Do you ever see Craig?']);
+    const LINES = shuffle(['So what do you do now?', 'You haven’t changed at all!', 'Do you remember Mr Pemberton? He died.', 'I sell bathroom tiles now.', 'We should do a reunion!', 'Are you still into frogs?', 'I’ve got four kids and a boat.', 'Do you ever see Craig?']);
     const pos = V(clamp(p.pos.x + rand(4, 8) * pick([-1, 1]), -40, 40), 0, p.pos.z - 13); let phase = 'wave', t = 0, ph = 0, gait = 0, spd = 0, yaw = PI, said = 0, line = '', chat = 0, side = 0;
     put(rig.root); toast('SOMEONE FROM SCHOOL', 1.7); sfxAt(pos).natter(low, 5, 1); hint([], 'They’ve seen you.');
     const escape = (text, pts) => over(text, pts);
@@ -182,14 +202,14 @@ const LIFE = {
           const body = rig.root; S.things.splice(S.things.indexOf(body), 1); body.position.set(0, 0, 0); body.rotation.set(0, yaw, 0); const g = new THREE.Group(); g.add(body); body.position.y = 0;
           throwMesh(g, pos.clone(), { hx: 0.3, hy: rig.height / 2, hz: 0.3, vel: away(pos, 17, 13), kind: 'prop', noCollide: true, life: 5 }); sfx.bigKick(); sfx.scream(); addHit(300, pos.clone(), 'SCHOOL’S OUT'); return over('');
         }
-        if (phase === 'wave') { if (t > 1.5) { phase = 'come'; t = 0; hint([], 'They’re coming over. Don’t get caught.'); } }
+        if (phase === 'wave') { if (t > 1.5) { phase = 'come'; t = 0; hint([], 'They’re coming over. Run before they catch you.'); } }
         else if (phase === 'come') {
           spd += ((d > 1.3 ? 4.7 : 0) - spd) * near(4, dt); pos.x += dx / d * spd * slow; pos.z += dz / d * spd * slow; bowl(pos, V(dx / d, 0, -0.7), 1); // traffic doesn't put them off either
           if (wet(pos.z) && Math.random() < dt * 14) burst(pos.clone().setY(0.05), { count: 3, color: 0xbfe8f4, speed: 2, up: 2.5, size: 0.07, life: 0.4 });
           if (d < 1.5 && !p.flying && p.pos.y - groundAt(p.pos.x, p.pos.z) < 1.4) { phase = 'chat'; t = chat = 0; pushRollerBack(9); G.lifePace = 0.3; p.drag = 0; toast('SMALL TALK', 1.3); }
           else if (t > 12 || pos.z > p.pos.z + 13) { textFrom(who.charAt(0) + who.slice(1).toLowerCase(), FACE, 'Was that you?? Call me!!'); return escape('YOU DIDN’T SEE THEM', 800); }
         } else {
-          p.grace = max(p.grace, 0.3); p.iframes = max(p.iframes, 0.3); spd = 0; if (p.dashT > 0) return escape('GONE MID-SENTENCE', 400); p.yaw = turnTo(p.yaw, atan2(dx, dz), near(10, dt));
+          p.grace = max(p.grace, 0.3); p.iframes = max(p.iframes, 0.3); spd = 0; if (p.dashT > 0) return escape('YOU LEFT THEM TALKING', 400); p.yaw = turnTo(p.yaw, atan2(dx, dz), near(10, dt));
           side ||= dx > 0 ? -1 : 1; pos.x += (p.pos.x + side * 1.35 - pos.x) * near(6, dt); pos.z += (p.pos.z - 0.35 - pos.z) * near(6, dt); // beside you, so you can both be seen; comes along if your log does
           if ((chat -= dt) <= 0) { chat = 2.2; line = LINES.pop() ?? 'Anyway, enough about me.'; sfx.natter(low, 8, 1); }
           hint([['Space', `make an excuse (${3 - said} more)`]], `“${line}”`);
@@ -217,20 +237,20 @@ const LIFE = {
     return { keys: '', key() {}, stop() { body.classList.remove('lowPhone', 'deadPhone', 'charging'); G.phoneDead = false; },
       update(dt) {
         const p = P(); t += dt;
-        if (phase === 'low') { if ((beep -= dt) <= 0) { beep = 1.3; sfx.push(); } if (t > 3.4) { phase = 'dead'; t = 0; G.phoneDead = true; body.classList.replace('lowPhone', 'deadPhone'); num.textContent = ''; sfx.flat(); toast('NO MAP. NO WARNINGS', 1.7); hint([], 'There’s a charger up ahead.'); plug = put(copy(PROPS.charger)); halo = put(copy(PROPS.ring)); plug.scale.setScalar(1.8); place(); } return; }
+        if (phase === 'low') { if ((beep -= dt) <= 0) { beep = 1.3; sfx.push(); } if (t > 3.4) { phase = 'dead'; t = 0; G.phoneDead = true; body.classList.replace('lowPhone', 'deadPhone'); num.textContent = ''; sfx.flat(); toast('YOUR PHONE DIED', 1.7); hint([], 'There’s a charger up ahead.'); plug = put(copy(PROPS.charger)); halo = put(copy(PROPS.ring)); plug.scale.setScalar(1.8); place(); } return; }
         if (phase === 'dead') {
           plug.children.forEach(c => { c.position.y = 0.12 + sin(G.time * 3.2) * 0.1; }); plug.rotation.y = G.time * 1.6; halo.scale.setScalar(1 + sin(G.time * 5) * 0.09);
-          if (hypot(p.pos.x - plug.position.x, p.pos.z - plug.position.z) < 1.35 * p.scale && p.pos.y - plug.position.y < 2.4) { drop(plug); drop(halo); phase = 'on'; t = 0; G.phoneDead = false; num.textContent = '4%'; body.classList.replace('deadPhone', 'charging'); sfx.boot(); pay(1000); toast('4%. THAT’LL DO', 1.6); hint([], 'It only works if you hold it at an angle.'); burst(p.pos.clone().setY(p.pos.y + 1), { count: 16, color: [0xffe27a, 0xffffff], glowy: true, speed: 3, up: 4, size: 0.07, life: 0.6 }); return; }
+          if (hypot(p.pos.x - plug.position.x, p.pos.z - plug.position.z) < 1.35 * p.scale && p.pos.y - plug.position.y < 2.4) { drop(plug); drop(halo); phase = 'on'; t = 0; G.phoneDead = false; num.textContent = '4%'; body.classList.replace('deadPhone', 'charging'); sfx.boot(); pay(1000); toast('YOUR PHONE IS AT 4%', 1.6); hint([], 'It only works if you hold it at an angle.'); burst(p.pos.clone().setY(p.pos.y + 1), { count: 16, color: [0xffe27a, 0xffffff], glowy: true, speed: 3, up: 4, size: 0.07, life: 0.6 }); return; }
           if (plug.position.z > p.pos.z + 6) place(); // walked straight past it
           if (t > 18) { G.phoneDead = false; over('IT WAS AT 40% ALL ALONG'); }
-        } else if (t > 1.8) { textFrom('Mum', MUM, pick(['37 missed messages', 'Is your phone off? Ring me', 'Never mind, sorted it x'])); over(''); }
+        } else if (t > 1.8) { textFrom('Frog’s mum', MUM, pick(['37 missed messages', 'Is your phone off? Ring me', 'Never mind, sorted it x'])); over(''); }
       } };
   } },
 
   // ---------- a windy day ----------
   umbrella: { can: () => !P().vehicle && !P().flying && !!P().rig.elbowR && !G.world.theme(laneOf(P().pos.z)).autoRun, go() {
     const u = put(copy(PROPS.umbrella)), top = u.getObjectByName('canopy'); let t = 0, wind = pick([-1, 1]), gust = 0, blow = 0, tilt = 0, shot = null, open = 0; G.handsFull = true;
-    toast('A BIT BREEZY', 1.6); sfx.gust(); hint([['Space', 'jump and glide'], ['U', 'let go of it']]);
+    toast('IT’S GETTING WINDY', 1.6); sfx.gust(); hint([['Space', 'jump and glide'], ['U', 'let go of it']]);
     return { get keys() { return shot ? '' : 'u'; }, stop() { G.handsFull = false; },
       key() { const p = P(); if (t < 0.3) return; const f = V(-sin(p.yaw), 0, -cos(p.yaw)); shot = { v: f.multiplyScalar(19).add(V(wind * 4, 3, 0)), n: 0, t: 0 }; G.handsFull = false; unhint(); sfx.whoosh(); toast('SOMEONE ELSE’S PROBLEM', 1.5); },
       update(dt, slow) {
@@ -249,7 +269,7 @@ const LIFE = {
         const B = seated(r), at = r.armR.position.clone().add(V(0.04, B.A * 0.18, -B.A * 0.62)); r.root.updateMatrixWorld(true); r.armR.parent.localToWorld(at); const hand = reach(r, 1, at, min(1, t * 5));
         tilt += (-blow * 0.5 + p.vel.x * 0.03 - tilt) * near(6, dt); u.position.copy(hand); u.rotation.set(clamp(p.vel.z * 0.02, -0.2, 0.2) - (p.onGround ? 0 : 0.1), p.yaw * 0.2, tilt * -1, 'XYZ');
         const lift = max(0, r.head.getWorldPosition(palm).y + headSize(r).top * s - hand.y - 1.1 * s); top.position.y = 1.25 + lift / s; u.scale.set(s, s, s); top.scale.set(open, open * (p.onGround ? 1 : 1.12), open);
-        if (t > 12) { top.scale.y = -1; sfx.pop(); shot = { v: V(wind * 8, 9, -4), n: 0, t: 0.6 }; unhint(); G.handsFull = false; toast('INSIDE OUT. TYPICAL', 1.6); }
+        if (t > 12) { top.scale.y = -1; sfx.pop(); shot = { v: V(wind * 8, 9, -4), n: 0, t: 0.6 }; unhint(); G.handsFull = false; toast('THERE GOES THE UMBRELLA', 1.6); }
       } };
   } },
 
@@ -258,7 +278,7 @@ const LIFE = {
     const p = P(), v = put(copy(PROPS.van)), wheels = v.children.filter(o => o.name === 'wheel'), at = V(), from = V(), box = put(copy(PROPS.parcel)), mark = put(copy(PROPS.ring)); box.visible = mark.visible = false;
     let dir = pick([-1, 1]), n = 1, fly = -1, thrown = false, beep = 0; const line = () => hint([], `Stand in the ring to sign for it. Attempt ${n} of 3.`);
     const pass = () => { thrown = false; at.set(p.pos.x - dir * 25, 0, p.pos.z - 8.5); v.rotation.y = dir > 0 ? 0 : PI; line(); }; pass(); toast('YOUR PARCEL IS HERE', 1.6);
-    const IN = [() => { p.grace = p.iframes = max(p.grace, 7); return 'BUBBLE WRAP. WEAR IT'; }, () => { C.fury = 1; p.buffs.set('fury', 7); p.stamina = 1; return 'EXERCISE BIKE: USED ONCE'; }, () => { pay(2500); return 'IT’S A SMALLER BOX'; }, () => { p.buffs.set('magnet', max(8, p.buffs.get('magnet') ?? 0)); return '400 FRIDGE MAGNETS'; }, () => { pay(1500); return 'ONE SOCK. JUST THE ONE'; }, () => { G.moonGravity = max(8, G.moonGravity); return 'YOU ORDERED HELIUM?'; }];
+    const IN = [() => { p.grace = p.iframes = max(p.grace, 7); return 'YOU GOT BUBBLE WRAP'; }, () => { C.fury = 1; p.buffs.set('fury', 7); p.stamina = 1; return 'YOU BOUGHT AN EXERCISE BIKE'; }, () => { pay(2500); return 'THERE’S A SMALLER BOX INSIDE'; }, () => { p.buffs.set('magnet', max(8, p.buffs.get('magnet') ?? 0)); return '400 FRIDGE MAGNETS'; }, () => { pay(1500); return 'THEY SENT ONE SOCK'; }, () => { G.moonGravity = max(8, G.moonGravity); return 'YOU ORDERED HELIUM?'; }];
     return { keys: '', key() {},
       update(dt, slow) {
         at.x += dir * 12.5 * slow; v.position.copy(at).setY(groundAt(at.x, at.z) + abs(sin(at.x * 1.7)) * 0.03); for (const w of wheels) w.rotation.z -= 12.5 * slow / 0.34; bowl(at, V(dir, 0, 0), 1.9);
@@ -285,14 +305,14 @@ const LIFE = {
   // ---------- a wasp ----------
   wasp: { can: () => !P().flying, go() {
     const p = P(), all = []; let t = 0, cross = 0, still = 0, buzz = 0, was = false, stung = 0; const add = () => all.push({ g: put(copy(PROPS.wasp)), a: rand(0, 6), k: rand(0.8, 1.25), pos: p.pos.clone().add(V(rand(-7, 7), 3, -7)) });
-    add(); toast('A WASP', 1.4); hint([], 'Stand still and it will get bored. Probably.');
+    add(); toast('A WASP', 1.4); hint([], 'Stand still and it will get bored.');
     return { keys: '', key() {},
       update(dt, slow) {
         t += dt; if (stung) { stung -= dt; const k = min(1, stung * 2); p.rig.head.scale.setScalar(1 + 0.65 * k * (1 + sin(t * 18) * 0.05)); if (stung <= 0) { stung = 0; over(''); } return; }
         const going = hypot(p.vel.x, p.vel.z) > 1.2, s = p.scale;
         if (going) { cross += dt / 7.5 * (all.length * 0.35 + 0.65); still = max(0, still - dt * 2); } else { still += dt; }
         const mad = min(1, cross), h = (p.rig.height + 0.15) * s;
-        const kick = lashing(p); if (kick && !was && t > 1) { if (all.length < 4) { add(); all.at(-1).pos.copy(all[0].pos); } cross = min(0.8, cross + 0.1); sfx.whoosh(); popup(all[0].pos.clone(), all.length > 3 ? 'STOP HELPING' : 'NOW THERE ARE MORE'); hint([], 'You can’t fight wasps. Stand still.'); } was = kick;
+        const kick = lashing(p); if (kick && !was && t > 1) { if (all.length < 4) { add(); all.at(-1).pos.copy(all[0].pos); } cross = min(0.8, cross + 0.1); sfx.whoosh(); popup(all[0].pos.clone(), all.length > 3 ? 'HITTING IT MADE ANOTHER ONE' : 'NOW THERE ARE MORE'); hint([], 'You can’t fight wasps, so stand still.'); } was = kick;
         for (const w of all) {
           w.a += dt * (2.6 + mad * 4) * w.k; const r = (still > 0 ? 0.75 + still * 0.35 : 1.15 - mad * 0.45) * s, to = V(p.pos.x + cos(w.a) * r, p.pos.y + h * 0.88 + sin(w.a * 2.3) * 0.28, p.pos.z + 0.25 + sin(w.a * 1.3) * r);
           w.pos.lerp(to, near(7, dt)); w.g.position.copy(w.pos); w.g.rotation.set(0.25, atan2(w.pos.x - p.pos.x, w.pos.z - p.pos.z) + sin(w.a * 3) * 0.3, sin(w.a * 5) * 0.2); w.g.scale.setScalar(1.15 + mad * 0.35);
@@ -311,7 +331,7 @@ const LIFE = {
     return { keys: ' ', key() {
       if (d < 0.9) { sfx.stretch(1); popup(p.pos.clone().setY(1.8), 'RUN FIRST'); p.squashV = 4; return; }
       const f = p.pos.clone().sub(spot).setY(0).normalize(), k = clamp(d / 3, 0.35, 1.15); p.vel.copy(f).multiplyScalar(13 + 14 * k); p.carry = 0.35 + 0.35 * k; p.vy = 6 + 5 * k; p.onGround = false; p.pos.y += 0.1; p.grace = max(p.grace, 1.6); G.speedlines = 0.4; sfx.boing(); sfx.whoosh(); shockwave(p.pos, 3, 0xf08aa8);
-      burst(p.pos.clone().setY(0.3), { count: 14, color: 0xf08aa8, speed: 3, up: 3, size: 0.09, life: 0.6 }); over(k > 0.95 ? 'PING. PERSONAL BEST' : 'PING', Math.round(k * 800));
+      burst(p.pos.clone().setY(0.3), { count: 14, color: 0xf08aa8, speed: 3, up: 3, size: 0.09, life: 0.6 }); over(k > 0.95 ? 'THE GUM LET GO' : 'PING', Math.round(k * 800));
     },
       update(dt) {
         t += dt; if (p.flying || p.vehicle || p.has('giant')) return over('IT TOOK THE SHOE'); if (d > 6) return over('');
@@ -361,7 +381,7 @@ const LIFE = {
     const p = P(), g = put(copy(PROPS.clock)), legs = g.children.filter(o => o.name === 'leg'), bells = g.getObjectByName('bells'); let n = 0, t = 0, rung = 0, hop = 0, gone = 0, big = 1, body = null; const pos = V(p.pos.x + rand(-3, 3), 9, p.pos.z - 4); let vy = 0;
     const LINE = ['Get up.', 'You said five minutes.', 'You said that last time.']; toast('6:30 AM', 1.5); const line = () => hint([['K', 'snooze'], ['O', 'get up']], LINE[n]); line();
     return { get keys() { return gone ? '' : 'o'; },
-      key() { if (t < 0.3) return; sfx.boot(); burst(pos.clone().setY(pos.y + 1), { count: 12, color: 0xf2e6cc, speed: 3, up: 3, size: 0.09, life: 0.6 }); drop(g); late('UP. NOT HAPPY ABOUT IT', 1.3, 800); },
+      key() { if (t < 0.3) return; sfx.boot(); burst(pos.clone().setY(pos.y + 1), { count: 12, color: 0xf2e6cc, speed: 3, up: 3, size: 0.09, life: 0.6 }); drop(g); late('YOU GOT UP', 1.3, 800); },
       update(dt, slow) {
         t += dt; if (S.late) { if ((S.late -= dt) <= 0) over(''); return; }
         if (gone > 0) { if ((gone -= dt) <= 0) { G.scene.add(g); S.things.push(g); big = 1 + n * 0.4; pos.set(p.pos.x + rand(-2, 2), 10, p.pos.z - 3.5); vy = 0; toast(n === 1 ? '6:39 AM' : '6:48 AM', 1.4); line(); } return; }
@@ -375,7 +395,7 @@ const LIFE = {
           if (++n >= 3) { explode(pos.clone().setY(1), 0.7, true, 1); return late('YOU ARE NOW LATE', 1.45, 500); }
           addHit(120, pos.clone(), 'FIVE MORE MINUTES'); gone = 3; t = 0; unhint(); return;
         }
-        if (t > 9) { drop(g); toast('YOU WOKE THE STREET', 2); G.lifePace = 1.6; S.late = 5; for (const k of [0, 1]) sfx.bigHorn(); sfx.honk(); unhint(); hint([], 'Everyone is up, and driving.'); }
+        if (t > 9) { drop(g); toast('YOU WOKE THE STREET', 2); G.lifePace = 1.6; S.late = 5; for (const k of [0, 1]) sfx.bigHorn(); sfx.honk(); unhint(); hint([], 'Everyone is awake now, and driving to work.'); }
       } };
     function late(text, fast, pts) { pay(pts); toast(text, 1.8); p.stamina = 1; p.drag = fast; S.late = 6; hint([], 'Running late: you’re faster for a bit.'); gone = 0; }
   } },
@@ -385,7 +405,7 @@ const icon = (bg, art) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns
 const BOX = icon('#4a6a52', "<path d='M4 8l8-3 8 3v9l-8 3-8-3z' fill='#c89a5c'/><path d='M4 8l8 3 8-3M12 11v9' stroke='#6a4a24' stroke-width='1.500' fill='none'/>"), FACE = icon('#4d6a86', "<circle cx='12' cy='9.500' r='4' fill='#f1c27d'/><path d='M4 21c0-9 16-9 16 0z' fill='#b98a3c'/>");
 
 // ======================= running them =======================
-const free = () => { const p = P(); return G.running && p && !S && !p.dead && !p.rewinding && !p.dive && !p.riding && !p.slide && !p.tongue && !G.mission && !G.paused && !(G.intro > 0) && !(G.freeze > 0) && !working() && !G.bossCall && !busy() && !!MUM; };
+const free = () => { const p = P(); return G.running && p && !S && !G.still && !p.dead && !p.rewinding && !p.dive && !p.riding && !p.slide && !p.tongue && !G.under && !p.falling && !G.mission && !G.paused && !(G.intro > 0) && !(G.freeze > 0) && !working() && !G.bossCall && !busy() && !!MUM; };
 // With a name: that one. Without: the next in a shuffled deck that makes sense right now, or a little later if none does.
 export function lifeEvent(name) {
   if (!free()) { if (!name) pending = 8; return false; }
@@ -400,10 +420,12 @@ export function updateLife(dt, slow) {
   for (let i = strays.length - 1; i >= 0; i--) { const s = strays[i]; s.t -= dt; s.ph += dt * 6.2; s.g.position.z -= 1.55 * slow; s.g.position.y = groundAt(s.g.position.x, s.g.position.z) - (wet(s.g.position.z) ? 0.24 : 0); for (const l of s.limbs) l.rotation.x = sin(s.ph + (l.userData.beat > 0 ? PI : 0)) * 0.4; if (s.t < 0) { G.scene.remove(s.g); strays.splice(i, 1); } }
   if (p.dead || p.rewinding) { if (S) stopLife(); pending = 0; return; }
   if (S) return S.is.update(dt, slow);
+  if (dealDue(dt) && free()) { S = { things: [], name: 'clause' }; const is = dealGo(K); if (is) { S.is = is; G.lifeOn = 'clause'; } else S = null; return; } // something you agreed to
   if (pending > 0) { pending -= dt; const was = pending; lifeEvent(); if (!S) pending = was; }
 }
 // put everything back, whatever was going on
 export function stopLife() {
+  hangUp();
   G.lifePace = 1; G.handsFull = false; G.phoneDead = false; if (G.player) G.player.drag = 1;
   if (!G.running || G.player?.dead || !S) { for (const s of strays.splice(0)) G.scene.remove(s.g); }
   sheet.hidden = tag.hidden = true; unhint(); if (!S) { G.lifeOn = ''; return; }

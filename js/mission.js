@@ -1,3 +1,5 @@
+import { perish } from './minigame.js';
+import { openBrief, tickBrief, closeBrief } from './brief.js';
 import * as THREE from 'three';
 import { G, rand, pick, clamp, toast } from './game.js';
 import { plastic, glow, burst, sparks, flash, fireball, sfx } from './fx.js';
@@ -85,7 +87,7 @@ export function startMission(onDone) {
   for (const l of G.world.lanes.values()) l.group.visible = false;
   p.rig.root.visible = false; if (p.rig.pet) p.rig.pet.visible = false;
   document.body.classList.add('mission'); $('mission').hidden = false;
-  toast('DELIVER THE PIZZA', 2.2); sfx.boom(); sfx.slowmo();
+  openBrief({ title: 'SPACE DELIVERY', goal: 'Fly the pizza to the pizza planet. If the rocket is hit five times, you die.', color: 0xe07a2a, keys: [['Arrows', 'steer'], ['Space', 'hold to shoot']] }); sfx.boom(); sfx.slowmo();
 }
 
 function drop(thing) { M.root.remove(thing.o); M.things.splice(M.things.indexOf(thing), 1); }
@@ -100,7 +102,8 @@ function pop(thing) {
 }
 
 export function updateMission(dt, camera, real) {
-  const m = M, k = c => G.keys.has(c) ? 1 : 0;
+  const wait = tickBrief(real); if (wait) dt = 1e-4; // the card is up
+  const m = M, k = c => !wait && G.keys.has(c) ? 1 : 0;
   m.t += dt; m.safe -= dt; m.fire -= dt;
   C.timer -= dt; if (C.timer <= 0 && C.combo) { C.combo = 0; C.mult = 1; }
   const left = LENGTH - m.t, hard = Math.min(1, m.t / 20);
@@ -190,15 +193,16 @@ function add(kind, o, r, hp, x, y, z = FAR) { o.position.set(x, y, z); M.root.ad
 
 const whiteout = () => { const f = $('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); };
 function finish() {
-  const m = M, delivered = m.hull > 0, perfect = m.hull === HULL; list('games', { id: 'mission', won: delivered, perfect });
+  const m = M, delivered = m.hull > 0, perfect = m.hull === HULL; list('games', { id: 'mission', won: delivered, perfect, dead: !delivered });
   endMission();
   sfx.bigKick(); sfx.splat(); sfx.boom();
   whiteout();
   m.onDone();
   if (delivered) { const bonus = perfect ? 3000 : 1500; C.points += bonus; toast(`${perfect ? 'NOT A SCRATCH' : 'DELIVERED'} +${bonus}`, 2.2); }
-  else toast('DELIVERED. SORT OF.', 2.2);
+  else perish('space');
 }
 export function endMission() {
+  if (M) closeBrief();
   if (!M) return;
   G.scene.remove(M.root); M = null; G.mission = false;
   for (const l of G.world.lanes.values()) l.group.visible = true;

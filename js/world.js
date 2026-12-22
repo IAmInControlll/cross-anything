@@ -1,3 +1,4 @@
+import { RUN, seeded, aside } from './seed.js';
 import * as THREE from 'three';
 import { G, LANE, SPAN, HALF_W, rand, pick, shuffle, laneOf } from './game.js';
 import { plastic, decal, dust, burst, sfx, sfxAt } from './fx.js';
@@ -9,14 +10,22 @@ import { weld } from './kit.js';
 import { arcadeFor } from './minigame.js';
 import { parkLayout, parkGround, railAt, RIDERS, stockPark } from './park.js';
 import { godHand, lightShaft, openHand } from './hand.js';
-import { footballer, football } from './pitch.js';
+import { footballer, football, runLimbs } from './pitch.js';
 import { officeTraffic, furnishOffice } from './office.js';
 import { marketTraffic, furnishMarket } from './market.js';
 import { duck, cow, bananaCar, standIn, cyclist, floater, lavaRock, slice, train, tree, clump, cover, dress, stockScenery } from './scenery.js';
 import { WEDDING, ALTAR, LOOKS as WED_LOOKS, MOVERS as WED_MOVERS, stockWedding } from './wedding.js';
 import { PINBALL, LOOKS as PIN_LOOKS, MOVERS as PIN_MOVERS, stockPinball } from './pinball.js';
+import { BACKROOMS, layoutBack, LOOKS as BACK_LOOKS } from './backrooms.js';
+import { stockBack } from './backkit.js';
+import { AIRPORT, LOOKS as AIR_LOOKS, MOVERS as AIR_MOVERS, stockAirport } from './airport.js';
+import { FLATPAKK, LOOKS as FLAT_LOOKS, MOVERS as FLAT_MOVERS, stockFlatpakk } from './flatpakk.js';
+import { WARD, THEATRE, LOOKS as WARD_LOOKS, MOVERS as WARD_MOVERS, stockWard } from './ward.js';
+import { SERVICES, SPACE_ROW, NIGHT_LOOKS, NIGHT_MOVERS, stockServices } from './services.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { nextSegment, thinType, thinLane } from './quiet.js';
 
+import { edges } from './edge.js';
 const WIDE = 600; // lanes run all the way to the horizon
 
 // ---------------- Themes: the run keeps changing genre ----------------
@@ -40,8 +49,16 @@ export const THEMES = [
   // your boss (boss.js) hands out typing jobs here
   { name: 'OFFICE', len: 30, skyTop: 0xc9ccc4, skyBot: 0xe6e4d6, ground: 0x57707a, tex: 'officecarpet', hazard: { corridor: 4, race: 1 }, groundRatio: 0.36, indoors: true, boss: true, furnish: furnishOffice, decor: 'office' },
   { name: 'SUPERMARKET', gentle: true, len: 26, skyTop: 0xdfe6e2, skyBot: 0xf6f1e0, ground: 0xefe8d6, tex: 'lino', hazard: { trolley: 5, belt: 3, scan: 2 }, groundRatio: 0.34, indoors: true, tannoy: true, tills: true, furnish: furnishMarket, decor: 'market' },
+  // no sign for this one (drop): the ground gives way. rare: not in every run, and never twice. backrooms.js lays it out and builds it
+  { name: 'THE BACKROOMS', rare: true, drop: true, len: 23, skyTop: 0x4a4020, skyBot: 0x9c8a4c, ground: 0xb39c68, tex: 'dampcarpet', hazard: { hall: 1 }, groundRatio: 0.5, indoors: true, sun: 1.05, decor: 'backrooms', layout: layoutBack, kit: BACKROOMS },
+  // these two also plan their own rows, in order. play: the row where their minigame is
+  { name: 'AIRPORT', gentle: true, len: AIRPORT.len, skyTop: 0xa8c8e0, skyBot: 0xeef4f6, ground: 0xdfe0db, tex: 'terrazzo', hazard: { carts: 1, bags: 1, walk: 1, apron: 1 }, groundRatio: 0.35, indoors: true, play: AIRPORT.play, decor: 'airport', kit: AIRPORT },
+  { name: 'FLATP\u00c5KK', gentle: true, len: FLATPAKK.len, skyTop: 0xd8b98a, skyBot: 0xf8ead0, ground: 0xd8b587, tex: 'pine', hazard: { flats: 1, meat: 1, fork: 1 }, groundRatio: 0.35, indoors: true, play: FLATPAKK.play, decor: 'flatpakk', kit: FLATPAKK },
+  // too bright and too slow, then too dark and nearly empty. Both are built by their own files; mood is explained in mood.js
+  { name: 'THE WAITING ROOM', gentle: true, len: 28, skyTop: 0xc4d8c6, skyBot: 0xe2ecdc, ground: 0xc4d6c1, tex: 'wardlino', hazard: { bedlane: 4, wheelies: 3, mopped: 2, tealane: 2 }, groundRatio: 0.36, altar: THEATRE, indoors: true, decor: 'ward', kit: WARD, mood: { fog: [34, 120], sun: 1.75, sunColor: 0xf0ffe6, hemi: 0.85, rim: 0.7 } },
+  { name: 'EARLY MORNING GAS STATION', len: 26, skyTop: 0x161c26, skyBot: 0x3a4552, ground: 0x30353f, tex: 'wettarmac', hazard: { slip: 4, hgv: 1 }, groundRatio: 0.55, altar: SPACE_ROW, indoors: true, decor: 'services', kit: SERVICES, mood: { fog: [2, 21], sun: 0.5, sunColor: 0x9db6e8, hemi: 0.34, rim: 0.75, shine: 0.16, hush: 0.45 } },
 ];
-const PARTY_MOVERS = { ...WED_MOVERS, ...PIN_MOVERS };
+const PARTY_MOVERS = { ...WED_MOVERS, ...PIN_MOVERS, ...AIR_MOVERS, ...FLAT_MOVERS, ...WARD_MOVERS, ...NIGHT_MOVERS };
 
 // ---------------- Mesh factories ----------------
 const cap = (r, len, m) => new THREE.Mesh(shape('Capsule', r, len, 6, 14), m);
@@ -117,7 +134,8 @@ function bannerTexture(text) {
     const cx = 768 + s * (500 + k * 58); x.beginPath(); x.moveTo(cx - 24, 118); x.lineTo(cx, 70); x.lineTo(cx + 24, 118); x.lineWidth = 15; x.lineJoin = 'round'; x.strokeStyle = '#ffc64a'; x.stroke();
   }
   x.fillStyle = '#fff'; x.font = '104px "Lilita One", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
-  x.strokeStyle = '#5a0f2a'; x.lineWidth = 14; x.strokeText(text, 768, 97, 860); x.fillText(text, 768, 97, 860);
+  const wide = x.measureText(text).width; if (wide > 920) x.font = `${Math.floor(104 * 920 / wide)}px "Lilita One", sans-serif`; // a long name gets smaller letters, not squashed ones
+  x.strokeStyle = '#5a0f2a'; x.lineWidth = 14; x.strokeText(text, 768, 97, 920); x.fillText(text, 768, 97, 920);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.x = BAYS; t.anisotropy = 8;
   return t;
 }
@@ -216,7 +234,7 @@ const canvasTex = (w, h, draw, rx = 1, ry = 1) => {
   return t;
 };
 let _dash;
-const dashMat = () => _dash ??= new THREE.MeshBasicMaterial({ transparent: true, map: canvasTex(64, 8, (x, w, h) => { x.fillStyle = '#fff8d0'; x.fillRect(0, 0, w * 0.5, h); }, WIDE / 3, 1) });
+const dashMat = () => _dash ??= aside(() => new THREE.MeshBasicMaterial({ transparent: true, map: canvasTex(64, 8, (x, w, h) => { x.fillStyle = '#fff8d0'; x.fillRect(0, 0, w * 0.5, h); }, WIDE / 3, 1) }));
 const bx = (w, h, d, m) => new THREE.Mesh(shape('Box', w, h, d), m);
 const HILL_GEO = new THREE.SphereGeometry(1, 28, 16);
 function hill(color) {
@@ -225,7 +243,8 @@ function hill(color) {
   return m;
 }
 // hazard lanes only get the far-away scenery, beyond where traffic loops
-function scenery(group, theme, i, minX = 0, obstacles = null, tall = null, base = 0) {
+const scenery = (group, theme, i, ...rest) => seeded(`scenery ${i} ${rest.length}`, () => placeScenery(group, theme, i, ...rest)); // on its own, so nothing that follows depends on it
+function placeScenery(group, theme, i, minX = 0, obstacles = null, tall = null, base = 0) {
   const box = new THREE.Box3();
   const put = (obj, x, y = 0, z = 0) => {
     if (Math.abs(x) < minX) return;
@@ -255,7 +274,7 @@ const LANE_LOOK = {
   asteroid: { tex: 'moon', kind: 'asteroid', lethal: true, tint: 0x70708c },
   skate: { tex: 'skatelane', kind: 'skater', lethal: true },
   sweep: { tex: 'skatelane', kind: 'sweeper', lethal: true },
-  ...WED_LOOKS, ...PIN_LOOKS,
+  ...WED_LOOKS, ...PIN_LOOKS, ...BACK_LOOKS, ...AIR_LOOKS, ...FLAT_LOOKS, ...WARD_LOOKS, ...NIGHT_LOOKS,
   corridor: { tex: 'corridor', kind: 'chair', lethal: true },
   race: { tex: 'corridor', kind: 'race', lethal: true, tint: 0xd9b28a },
   trolley: { tex: 'shopfloor', kind: 'trolley', lethal: true },
@@ -280,7 +299,7 @@ function makeMover(kind, dir, d = 0) {
     case 'cyclist': return shared('cyclist' + dir, 12, () => cyclist(dir));
     case 'footballer': {
       const loose = Math.random() < 0.18, m = loose ? shared('football', 1, football) : shared('footballer' + dir, 6, () => footballer(dir));
-      if (loose) { m.kind = 'football'; m.mesh.spin = m.mesh.children.find(o => o.userData.spin); } else { m.legs = []; m.beat = rand(0, 6); m.mesh.traverse(o => { if (o.userData.leg) m.legs.push(o); }); }
+      if (loose) { m.kind = 'football'; m.mesh.spin = m.mesh.children.find(o => o.userData.spin); } else { m.legs = []; m.beat = rand(0, 6); m.mesh.traverse(o => { if (o.userData.limb) m.legs.push(o); }); }
       return m;
     }
     case 'chair': case 'race': return officeTraffic(dir, kind === 'race', shared);
@@ -302,7 +321,7 @@ const kinds = new Map();
 function shared(key, n, make) {
   let list = kinds.get(key);
   if (!list) kinds.set(key, list = []);
-  if (list.length < n) { const m = make(); weld(m.mesh); list.push(m); }
+  if (list.length < n) aside(() => { const m = make(); weld(m.mesh); list.push(m); });
   const m = pick(list);
   return { ...m, mesh: m.mesh.clone(true) };
 }
@@ -321,7 +340,7 @@ class Lane {
     if (!hilly) { ground.position.y = look?.water ? -0.45 : -0.2 - (Math.abs(i) % 2) * 0.004; ground.receiveShadow = true; }
     this.group.add(ground);
     if (!look && !hilly && !theme.pitch && !theme.kit) this.group.add(cover(theme.decor));
-    if (spot && theme.pitch) { this.penalty = true; const px = G.player?.pos.x ?? 0; for (const [geo, x, y] of [[CHALK, 0, 0.022], [SPOT, px, 0.024], [RING, px, 0.026]]) { const m = at(new THREE.Mesh(geo, LINE), x, y, 0); m.receiveShadow = true; this.group.add(m); } }
+    if (spot && theme.pitch) { this.penalty = true; const px = G.player?.pos.x ?? 0; for (const [geo, x, y] of [[CHALK, 0, 0.022], [SPOT, px, 0.024], [RING, px, 0.026]]) { const m = at(new THREE.Mesh(geo, LINE), x, y, 0); m.receiveShadow = true; this.group.add(m); if (geo !== CHALK) (this.spot ??= []).push(m); } }
     this.water = !!look?.water;
     this.lethal = !!look?.lethal;
 
@@ -357,7 +376,7 @@ class Lane {
       this.speed = dir * rand(base[0], base[1]) * diff;
       this.span = look.kind === 'train' ? 120 : SPAN;
       this.kind = look.kind;
-      if (look.own) theme.furnish(this, i, first, local, theme.len);
+      if (look.own) seeded(`furnish ${i}`, () => theme.furnish(this, i, first, local, theme.len));
       else if (look.kind === 'train') this.addMover(-this.span + rand(0, 40));
       else if (look.kind) {
         // fill the loop with vehicles and gaps that shrink as it gets harder
@@ -371,11 +390,11 @@ class Lane {
       }
       this.target = this.movers.length;
       this.spawnT = 0;
-      if (!look.own) theme.furnish?.(this, i, first, local, theme.len);
+      if (!look.own) seeded(`furnish ${i}`, () => theme.furnish?.(this, i, first, local, theme.len));
       scenery(this.group, theme, i, HALF_W + SPAN + 6);
     } else {
       // safe ground: a few trees and smashable props to dodge, scenery out to the horizon
-      if (first) { // the way into each world, right across the level
+      if (first && !theme.drop) { // the way into each world, right across the level
         this.gate = theme.mission ? portal() : banner(theme.name); this.portal = !!theme.mission; this.group.add(this.gate);
         if (!this.portal) this.tall.push({ obj: this.gate, x: 0, hw: GATE_W / 2 });
       }
@@ -394,27 +413,29 @@ class Lane {
         if (i % 2 === 0 && (theme.decor === 'suburb' || theme.decor === 'city')) for (let x = -HALF_W + 4 + rand(0, 6); x < HALF_W; x += rand(9, 16)) this.addProp('lamp', x);
       }
       if (!hilly || (plan.deck && i % 2)) scenery(this.group, theme, i, 0, this.obstacles, this.tall, base);
-      theme.furnish?.(this, i, first, local, theme.len);
-      const cab = !first && i > 8 && !this.tills && !hilly && !theme.pitch && !theme.kit && arcadeFor(i);
+      seeded(`furnish ${i}`, () => theme.furnish?.(this, i, first, local, theme.len));
+      const cab = !first && i > 8 && !this.tills && !hilly && !theme.pitch && !theme.kit && seeded(`arcade ${i}`, () => arcadeFor(i));
       if (cab) { // on the clearest spot near you
         const px = G.player?.pos.x ?? 0, free = x => Math.min(9, ...this.obstacles.map(o => Math.abs(o.x - x) - o.r));
         const x = [-6, -4.5, -3, 3, 4.5, 6, 7.5, -7.5].map(d => px + d).filter(x => Math.abs(x) < HALF_W - 2).sort((a, b) => Math.min(1.6, free(b)) - Math.min(1.6, free(a)))[0];
         cab.x = x; cab.mesh.position.set(x, 0, 0); this.group.add(cab.mesh); this.arcade = cab; this.tall.push({ obj: cab.mesh, x, hw: 0.9 });
       }
     }
-    theme.kit?.build(this, { first, spot, look });
+    if (theme.kit) seeded(`kit ${i}`, () => theme.kit.build(this, { first, spot, look }));
     if (hilly) for (const { x, y } of plan.coins) { // a line to follow, over the top and through the air
       const c = coinMesh(); c.high = plan.y(x, 1) + y; c.position.set(x, c.high + 0.75, 0); this.group.add(c); this.coins.push(c);
     }
-    else if (!first && i > 2) for (let k = 0; k < 3; k++) if (Math.random() < 0.4) {
+    else if (!first && i > 2 && !theme.quiet) for (let k = 0; k < 3; k++) seeded(`coin ${i} ${k}`, () => {
+      if (Math.random() > 0.4) return;
       const c = coinMesh(); c.position.x = rand(-HALF_W + 1, HALF_W - 1); this.group.add(c); this.coins.push(c);
-    }
+    });
+    edges(this, theme, !!look);
     this.group.traverse(o => { if (o.userData.fans) this.fans.push(o); });
-    G.scene.add(this.group);
+    this.built = true; G.scene.add(this.group);
   }
 
   addMover(x) {
-    const m = makeMover(this.kind, this.dir, this.d);
+    const make = () => makeMover(this.kind, this.dir, this.d), m = this.built ? make() : seeded(`mover ${this.i} ${this.movers.length}`, make); // later arrivals are left to chance
     m.kind = m.kind ?? this.kind;
     m.d = m.d ?? { log: 0.9, rock: 1.7, pepperoni: 1.9, cyclist: 0.8, footballer: 0.7, train: 2, asteroid: 1.8 }[this.kind] ?? 1.5;
     m.cruise = Math.abs(this.speed) * (m.speedFactor ?? 1);
@@ -434,7 +455,7 @@ class Lane {
 
   addProp(type, x, placed = false) {
     if (!placed && this.props.some(p => Math.abs(p.x - x) < 1.4)) return;
-    const pr = makeProp(type);
+    const pr = seeded(`prop ${this.i} ${this.props.length}`, () => makeProp(type));
     pr.x = x; pr.mesh.position.x = x;
     pr.obstacle = { x, r: pr.hx + 0.1, obj: pr.mesh };
     this.obstacles.push(pr.obstacle);
@@ -455,6 +476,8 @@ class Lane {
     this.tick?.(dt * ws, near);
     this.fans.forEach((f, k) => { f.position.y = Math.max(0, Math.sin(G.time * 7 + this.i * 0.55 + k * 2)) * 0.22; });
     this.theme.kit?.tick(this, dt);
+    // the penalty spot lines itself up with you until you are close enough to see it move
+    if (this.penalty && G.player && G.player.pos.z - this.z > 12) for (const m of this.spot) m.position.x += (Math.max(-HALF_W + 4, Math.min(HALF_W - 4, G.player.pos.x)) - m.position.x) * (1 - Math.exp(-6 * dt));
     const cx = p ? p.pos.x : 0;  // traffic loops around wherever you are
     for (const m of [...this.movers]) {
       if (m.own) continue; // thrown things: their own file moves them
@@ -495,7 +518,7 @@ class Lane {
       if (m.wheels) for (const w of m.wheels) w.rotation.z -= m.v * dt * ws * 2.5;
       if (m.siren) { const on = Math.sin(G.time * 18) > 0; m.siren[0].color.setHex(on ? 0xff2030 : 0x300008); m.siren[1].color.setHex(on ? 0x081030 : 0x2060ff); }
       if (FLOATS.has(m.kind)) m.mesh.position.y = Math.sin(G.time * 2 + m.x) * 0.05;
-      if (m.legs) { for (const l of m.legs) l.rotation.z = Math.sin(G.time * m.v * 2.1 + m.beat) * 0.95 * l.userData.leg; m.mesh.position.y = Math.abs(Math.cos(G.time * m.v * 2.1 + m.beat)) * 0.08; }
+      if (m.legs) m.mesh.position.y = runLimbs(m.legs, m.beat += m.v * dt * ws * 2.1);
       if (m.kind === 'football' && m.mesh.spin) { m.mesh.spin.rotation.z -= dir * m.v * dt * ws / 0.36; m.mesh.position.y = Math.abs(Math.sin(G.time * 4 + m.x * 0.3)) * 0.3; }
       else if (m.mesh.spin) { if (m.kind === 'cutter') m.mesh.spin.rotation.z -= dir * m.v * dt * ws / 1.25; else m.mesh.spin.rotation.x += dt * ws * 1.5; }
       if (G.quake > 0) m.mesh.position.y = Math.abs(Math.sin(G.time * 12 + m.x)) * 0.8;
@@ -533,46 +556,51 @@ class Lane {
 }
 
 // ---------------- The world: segments of themes, lanes generated ahead ----------------
+const themeOf = s => s.theme ?? THEMES[s.t], endOf = s => s.end ?? s.start + THEMES[s.t].len; // the quiet stretch (quiet.js) isn't in the list, so it is never drawn
 let lastOpening = -1;
 export class World {
   // Every run shuffles the worlds: no repeats until you've seen them all, and a gentle one to start on.
   draw(opening) {
     if (opening) {
+      if (RUN.open !== null) return this.last = lastOpening = RUN.open;
       if (G.attract) return 0; // the title screen needs a road
       const easy = THEMES.map((_, t) => t).filter(t => THEMES[t].gentle && t !== lastOpening);
       return this.last = lastOpening = pick(easy);
     }
-    if (!this.deck.length) this.deck = shuffle(THEMES.map((_, t) => t).filter(t => t !== this.last || this.segments.length > 1));
+    if (!this.deck.length) this.deck = shuffle(THEMES.map((_, t) => t).filter(t => t !== this.last || this.segments.length > 1)).filter(t => !THEMES[t].rare || (!G.attract && !this.rare && Math.random() < 0.6));
     if (this.deck[0] === this.last) this.deck.push(this.deck.shift());
-    return this.last = this.deck.shift();
+    this.rare ||= !!THEMES[this.deck[0]].rare; return this.last = this.deck.shift();
   }
   constructor() {
     this.lanes = new Map();
     this.deck = [];
-    this.segments = [{ start: 0, t: this.draw(true), n: 0 }];
+    this.segments = [{ start: 0, t: seeded('open', () => this.draw(true)), n: 0 }];
     this.run = 0; // consecutive hazard lanes
   }
   seg(i) {
     while (true) {
       const last = this.segments[this.segments.length - 1];
-      if (i < last.start + THEMES[last.t].len) break;
-      this.segments.push({ start: last.start + THEMES[last.t].len, t: this.draw(), n: last.n + 1 });
+      if (i < endOf(last)) break;
+      this.segments.push(nextSegment(endOf(last), last.n + 1, () => seeded(`world ${last.n + 1}`, () => this.draw()), THEMES.findIndex(t => t.name === (THEMES[last.t].name === 'RIVER' ? 'ROADS' : 'RIVER'))));
     }
     for (let k = this.segments.length - 1; k >= 0; k--) if (this.segments[k].start <= i) return this.segments[k];
     return this.segments[0];
   }
-  theme(i) { return THEMES[this.seg(i).t]; }
-  makeLane(i) {
-    const s = this.seg(i), theme = THEMES[s.t], local = i - s.start;
-    const plan = theme.park && local >= 0 ? (s.park ??= parkLayout(theme.len))[local] : null;
+  theme(i) { return themeOf(this.seg(i)); }
+  makeLane(i) { return seeded(`lane ${i}`, () => this.build(i)); }
+  build(i) {
+    const s = this.seg(i), theme = themeOf(s), local = i - s.start;
+    const plan = theme.park && local >= 0 ? (s.park ??= seeded(`plan ${s.start}`, () => parkLayout(theme.len)))[local] : theme.layout && local >= 0 ? (s.laid ??= seeded(`plan ${s.start}`, () => theme.layout(theme.len)))[local] : theme.kit?.plan && local >= 0 && i >= 4 ? (s.plan ??= seeded(`plan ${s.start}`, () => theme.kit.plan()))[local] : null;
     let type = plan?.type ?? 'ground';
-    const spot = !!(theme.pitch ?? theme.altar) && local === (theme.pitch ?? theme.altar);
+    const place = theme.pitch ?? theme.altar ?? theme.play, spot = !!place && local === place;
     if (!plan && !spot && i >= 4 && local >= 2 && !(theme.tills && local === theme.len - 1)) {
       const hazardous = this.run < 4 && Math.random() > theme.groundRatio;
       if (hazardous) type = pick(Object.entries(theme.hazard).flatMap(([k, n]) => Array(n).fill(k)));
     }
+    type = thinType(i, type);
     this.run = type === 'ground' ? 0 : this.run + 1;
-    const lane = new Lane(i, type, theme, s.n, local === 0 && i > 0, this.lanes.get(i - 1), plan, spot, local);
+    const lane = new Lane(i, type, theme, s.n, local === 0 && i > 0 && !theme.quiet, this.lanes.get(i - 1), plan, spot, local);
+    thinLane(lane);
     this.lanes.set(i, lane);
     return lane;
   }
@@ -584,10 +612,10 @@ export class World {
   // how high the ground is. Only the skate park has any hills.
   ground(x, z) { const l = this.lanes.get(laneOf(z)); return l?.plan?.s ? l.plan.y(x, l.z + 1 - z) : 0; }
   rail(x, z) { const l = this.lanes.get(laneOf(z)); return l?.plan?.rails ? railAt(l, x, z) : null; }
-  update(dt) { for (const l of this.lanes.values()) l.update(dt); }
+  update(dt) { for (const l of this.lanes.values()) if (!l.away) l.update(dt); }
 
   // how far through the current world you are, 0 to 1
-  progress(i) { const g = this.seg(i); return Math.max(0, Math.min(1, (i - g.start) / THEMES[g.t].len)); }
+  progress(i) { const g = this.seg(i); return Math.max(0, Math.min(1, (i - g.start) / (endOf(g) - g.start))); }
 
   allMovers() {
     const out = [];
@@ -634,7 +662,7 @@ export async function warmUp(breathe, early) {
   for (const type of Object.keys(VEHICLES)) { const v = makeVehicle(type, 1); made[0].group.add(v.mesh); }
   await breathe(77);
   for (const [key, make] of [['skin duck', duck], ['skin cow', cow], ['skin banana', bananaCar]]) made[0].group.add(cloneVariant(key, 1, make)); // for the duck event and the traffic swaps
-  for (const [i, make] of [lightShaft, stockPark, stockWedding, stockPinball].entries()) { made[0].group.add(make()); await breathe(78 + i * 2); }
+  for (const [i, make] of [lightShaft, stockPark, stockWedding, stockPinball, stockBack, stockAirport, stockFlatpakk, stockWard, stockServices].entries()) { made[0].group.add(make()); await breathe(78 + i * 1.5); }
   early(made[0].group);
   return { tidy: () => made.forEach(l => l.dispose()), tall: made.flatMap(l => l.tall.map(t => t.obj)) };
 }

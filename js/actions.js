@@ -78,7 +78,7 @@ export function unequipVehicle() {
 }
 
 // ---------- ghost and invisible need per-character material tricks ----------
-function setGhost(rig, on) {
+export function setGhost(rig, on) {
   for (const root of [rig.root, rig.pet]) root?.traverse(o => {
     if (!o.isMesh) return;
     if (on && !o.userData.realMat) { const real = o.userData.realMat = o.material; o.material = real.clone(); o.material.onBeforeCompile = real.onBeforeCompile; o.material.customProgramCacheKey = real.customProgramCacheKey; o.material.transparent = true; o.material.opacity = 0.3; if (o.material.emissive) { o.material.emissive.set(0x66ccff); o.material.emissiveIntensity = 0.4; } }
@@ -88,8 +88,9 @@ function setGhost(rig, on) {
 }
 function setInvisible(rig, on) {
   const eyes = new Set();
-  for (const p of rig.pupils) for (const c of p.parent.children) eyes.add(c);
-  rig.root.traverse(o => { if (o.isMesh && !eyes.has(o)) o.visible = !on; });
+  for (const p of rig.pupils) for (const c of p.parent.children) c.traverse(o => eyes.add(o)); // some eyes are made of several parts
+  for (const root of [rig.root, rig.pet]) root?.traverse(o => { if (o.isMesh && !eyes.has(o)) o.visible = !on; });
+  if (rig.necklace) rig.necklace.visible = !on; // each new coin shows itself, so hide the whole string
   if (P().vehicle) P().vehicle.mesh.traverse(o => { o.visible = true; });
   rig.invis = on;
   if (!on) P().updateNecklace(); // only show the coins you've earned
@@ -97,10 +98,10 @@ function setInvisible(rig, on) {
 
 // ---------- the A-Z map ----------
 export const ACTIONS = {
-  a: { name: 'Anvil', desc: 'drops an anvil on the nearest car. It keeps driving, flat.', run() {
+  a: { name: 'Anvil', desc: 'drops an anvil on the nearest car, which keeps driving anyway.', run() {
     if (P().has('tornado')) return anvilTornado(); // hold K, then A
     const t = nearestMover(25);
-    if (!t) { toast('NO TARGET. ANVIL SAD.'); return false; }
+    if (!t) { toast('NOTHING TO DROP IT ON'); return false; }
     const anvil = new THREE.Group(), iron = plastic(0x3a3f48, { metalness: 0.8 });
     anvil.add(at(new THREE.Mesh(shape('Box', 1.4, 0.4, 0.8), iron), 0, 0.6, 0));
     anvil.add(at(new THREE.Mesh(shape('Box', 0.6, 0.5, 0.6), iron), 0, 0.2, 0));
@@ -120,14 +121,14 @@ export const ACTIONS = {
     } });
   } },
 
-  b: { name: 'Bike(ish)', desc: 'a random ride: bicycle, unicycle, shopping cart, skateboard or rocket office chair. Again to get off.', run() {
+  b: { name: 'Bike(ish)', desc: 'a random ride: bicycle, unicycle, shopping cart, skateboard or rocket office chair. Press again to get off.', run() {
     if (P().vehicle && !P().vehicle.fromTheme) { unequipVehicle(); toast('ON FOOT'); return; }
     const kind = pick(Object.keys(LIFT));
     equipVehicle(kind, Infinity); tally('rode', kind);
     sfx.ding(); toast(kind.toUpperCase());
   } },
 
-  c: { name: 'Clones', desc: 'five of you run off in random directions. Most of them die. Again to poof them.', run() {
+  c: { name: 'Clones', desc: 'five copies of you run off in random directions. Press again to get rid of them.', run() {
     if (clones.length) {
       for (const c of clones.splice(0)) { burst(c.root.position.clone().setY(1), { color: 0xffffff, count: 10, speed: 3 }); c.gone = true; }
       sfx.ding(); toast('POOF'); return;
@@ -209,13 +210,13 @@ export const ACTIONS = {
     } });
   } },
 
-  g: { name: 'Giant', desc: 'grow huge. Cars become toys. Try G then K.', run() { if (toggle('giant')) { G.camShake = 0.6; sfx.thud(); toast('MEGA MODE'); } else toast('NORMAL SIZE'); } },
+  g: { name: 'Giant', desc: 'grow huge, so cars are the size of toys. Try kicking one with K.', run() { if (toggle('giant')) { G.camShake = 0.6; sfx.thud(); toast('MEGA MODE'); } else toast('NORMAL SIZE'); } },
 
   h: { name: 'Balloon head', desc: 'your head inflates and floats you away, legs dangling.', run() { if (toggle('balloon')) { sfx.wooo(); toast('BIG HEAD ENERGY'); } else { sfx.fart(); toast('DEFLATED'); } } },
 
-  i: { name: 'Invisible', desc: 'your body vanishes. The eyes stay.', run() { if (toggle('invisible')) { sfx.wooo(); toast('NOBODY HERE'); } else toast('THERE YOU ARE'); } },
+  i: { name: 'Invisible', desc: 'your body vanishes and only your eyes are left.', run() { if (toggle('invisible')) { sfx.wooo(); toast('NOBODY HERE'); } else toast('THERE YOU ARE'); } },
 
-  j: { name: 'Jetpack', desc: 'powered by a two-litre soda bottle. Runs out at a bad time.', run() {
+  j: { name: 'Jetpack', desc: 'fly on a two-litre soda bottle until it runs out.', run() {
     if (P().has('jetpack')) { P().buffs.set('jetpack', 0); return; }
     buff('jetpack', rand(6, 10));
     const bottle = new THREE.Group();
@@ -231,8 +232,8 @@ export const ACTIONS = {
     } });
   } },
 
-  k: { name: 'Kick', desc: 'spin kick that deflects cars back into traffic. In the air: dive kick. Hold: tornado, until your stamina runs out.', run() { kickPress(); } },
-  l: { name: 'Laser eyes', desc: 'two red beams. Leave scorch marks. Again to stop.', run() {
+  k: { name: 'Kick', desc: 'spin kick that sends whatever it hits flying. In the air: dive kick. Hold: tornado, until your stamina runs out.', run() { kickPress(); } },
+  l: { name: 'Laser eyes', desc: 'fire two red beams from your eyes. Press again to stop.', run() {
     if (laserOn) { laserOn = false; return; }
     laserOn = true;
     sfx.laser();
@@ -305,9 +306,9 @@ export const ACTIONS = {
     }
   } },
 
-  n: { name: 'Noclip ghost', desc: 'see-through. Cars and trees pass right through you.', run() { if (toggle('ghost')) { sfx.wooo(); toast('wooOOoo'); } else toast('SOLID AGAIN'); } },
+  n: { name: 'Noclip ghost', desc: 'turn see-through, so cars and trees pass right through you.', run() { if (toggle('ghost')) { sfx.wooo(); toast('wooOOoo'); } else toast('SOLID AGAIN'); } },
 
-  o: { name: 'Opera', desc: 'a high note shatters every windshield. Traffic stops to applaud. Again to end the show.', run() {
+  o: { name: 'Opera', desc: 'sing a note so high that windshields shatter and the traffic stops to applaud. Press again to stop.', run() {
     operaOn = !operaOn;
     if (!operaOn) { for (const { m } of G.world.allMovers()) m.stopped = 0; toast('ENCORE OVER'); return; }
     sfx.opera(); toast('♪ AAAAAAAAH ♪');
@@ -318,7 +319,7 @@ export const ACTIONS = {
     }
   } },
 
-  p: { name: 'Propulsion', desc: 'a fart boost. Nearby drivers gag.', run() {
+  p: { name: 'Propulsion', desc: 'a burst of speed that nearby drivers will not thank you for.', run() {
     const p = P();
     if (p.has('jetpack')) { // J+P combo
       combo('fuel'); sfx.fart(); sfx.boom();
@@ -329,7 +330,7 @@ export const ACTIONS = {
     for (const { m } of moversNear(p.pos, 7)) m.stopped = 2;
   } },
 
-  q: { name: 'Quack', desc: 'every car turns into a giant rubber duck. Still lethal.', run() {
+  q: { name: 'Quack', desc: 'every car turns into a giant rubber duck, and they can still run you over.', run() {
     G.duckMode = !G.duckMode;
     sfx.quack();
     if (G.duckMode) { G.world.reskin(duck, ['car', 'cyclist']); toast('QUACK'); }
@@ -341,7 +342,7 @@ export const ACTIONS = {
     { sfx.rewind(); document.getElementById('vhs').hidden = false; G.onRewindStart?.(); }
   } },
 
-  s: { name: 'Species swap', desc: 'puff of smoke, ding, you are something else.', run() {
+  s: { name: 'Species swap', desc: 'turn into a different character.', run() {
     const p = P();
     if (!lineup.length) lineup = shuffle(SPECIES_NAMES.filter(n => n !== p.species)); // everyone gets a turn before anyone repeats
     lineup = lineup.filter(n => n !== p.species);
@@ -356,7 +357,7 @@ export const ACTIONS = {
 
   v: { name: 'View', desc: 'cycle the camera: nine ways to watch yourself get run over.', run() { G.nextCamera?.(); } },
 
-  w: { name: 'Wrecking ball', desc: 'a wrecking ball swings round you on a chain. Again to let it go bowling.', run() {
+  w: { name: 'Wrecking ball', desc: 'a wrecking ball swings round you on a chain. Press again to let go of it.', run() {
     if (ballOn) { ballOn = false; return; }
     ballOn = true; sfx.thud(); toast('WRECKING BALL');
     const iron = plastic(0x3a3f48, { metalness: 0.7 }), ball = new THREE.Group(), links = [];
@@ -401,7 +402,7 @@ export const ACTIONS = {
     add(ride);
   } },
 
-  z: { name: 'Zzz', desc: 'time freezes. Except for one pigeon.', run() {
+  z: { name: 'Zzz', desc: 'time freezes for everyone except you and one pigeon.', run() {
     if (!toggleG('freeze')) return toast('TIME RESUMES');
     toast('TIME STOP'); sfx.rewind();
     const pg = new THREE.Group(), grey = plastic(0x8a8f9c);
@@ -423,9 +424,9 @@ export const ACTIONS = {
     } });
   } },
 
-  ',': { name: 'Comma', desc: 'shrink to the size of a comma. Cars pass right over you, but your legs are tiny too.', run() { if (toggle('tiny')) { sfx.squeak(); toast('comma'); } else { sfx.ding(); toast('FULL SIZE'); } } },
+  ',': { name: 'Comma', desc: 'shrink so small that cars pass right over you, but you run slower too.', run() { if (toggle('tiny')) { sfx.squeak(); toast('comma'); } else { sfx.ding(); toast('FULL SIZE'); } } },
 
-  '.': { name: 'Full stop', desc: 'every car slams on its brakes. Then they all try to make up the time.', run() {
+  '.': { name: 'Full stop', desc: 'every car slams on its brakes, then speeds up to make up the time.', run() {
     toast('FULL STOP.'); sfx.screech(); G.camShake = Math.max(G.camShake, 0.5);
     const held = G.world.allMovers().filter(({ m, l }) => l.lethal && m.kind !== 'train').map(({ m }) => m);
     for (const m of held) m.stopped = Math.max(m.stopped ?? 0, 3);
@@ -438,7 +439,7 @@ export const ACTIONS = {
     } });
   } },
 
-  '/': { name: 'Slash', desc: 'a giant sword stroke. Everything in front of you is now two of itself.', run() {
+  '/': { name: 'Slash', desc: 'a giant sword cuts everything in front of you in half.', run() {
     const dir = facing(), blade = new THREE.Group(), pos = P().pos.clone().setY(P().pos.y + 0.75), cut = new Set();
     const arc = new THREE.Mesh(SLASH_GEO, glow(0x7fe9ff)); blade.add(arc);
     blade.rotation.set(0, P().yaw, 0); arc.rotation.z = 0.12; G.scene.add(blade);
@@ -465,7 +466,7 @@ export const ACTIONS = {
     } });
   } },
 
-  "'": { name: 'Blink mode', desc: 'you have eyelids now. Every so often, you use them. Again to stop.', run() {
+  "'": { name: 'Blink mode', desc: 'the screen blinks every so often, as if you had eyelids. Press again to stop.', run() {
     blinkIn = blinkOn ? Infinity : 0.4; blinkOn = !blinkOn;
     sfx.squeak(); toast(blinkOn ? 'BLINK MODE' : 'EYES WIDE OPEN');
   } },
@@ -475,9 +476,9 @@ export const ACTIONS = {
 };
 
 Object.assign(ACTIONS, numberKeys({ add, toggle, toggleG, facing, getOff: () => { if (P().vehicle && !P().vehicle.fromTheme) unequipVehicle(); }, run: k => ACTIONS[k].run() }), {
-  '?': { name: 'Surprise', desc: 'does one of the other keys. You do not get to choose.', run() {
+  '?': { name: 'Surprise', desc: 'does one of the other keys at random.', run() {
     const k = pick(Object.keys(POWERS).filter(k => !'r?'.includes(k) && !recharge[k] && !POWERS[k].on?.()));
-    if (!k) { toast('ALL OUT OF IDEAS'); return false; }
+    if (!k) { toast('NOTHING IS READY YET'); return false; }
     runAction(k);
   } },
 });
@@ -511,6 +512,7 @@ function shove(dir) { // out from you: dir 1 goes right, -1 left
 }
 // Blink mode: now and then the eyelids close for a moment. Slow and dark, never a flash.
 let blinkOn = false, blinkIn = Infinity;
+export const stopBlink = () => { blinkOn = false; blinkIn = Infinity; document.getElementById('eyelids').classList.remove('shut'); }; // a new run starts with your eyes open
 function blink() {
   const el = document.getElementById('eyelids');
   el.classList.remove('shut'); void el.offsetWidth; el.classList.add('shut');

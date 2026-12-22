@@ -19,7 +19,7 @@ const GOODS = [
 ];
 const label = labelSheet(GOODS, 4, 256, 256, (k, [name, small, bg, fg], w, h) => { k.fillStyle = bg; k.fillRect(0, 0, w, h); k.fillStyle = fg; k.fillRect(0, h - 58, w, 58); fit(k, name, w / 2, 98, 222, 84); k.fillStyle = bg; fit(k, small, w / 2, h - 28, 230, 34); });
 const SIGNS = [
-  ['AISLE 1', 'TINS & REGRET'], ['AISLE 4', 'SOFT FRUIT, HARD FRUIT'], ['AISLE 7', 'THINGS IN JARS'], ['AISLE 12B', 'YOU MISSED IT'], ['OFFER', '2 FOR THE PRICE OF 3'], ['WAS 4.99', 'NOW 5.99'], ['FRESH-ISH', 'BAKED ON A DAY'], ['CLOSED', 'NEXT TILL PLEASE'], ['TILL 9', '10 ITEMS OR NONE'], ['BACK IN 5', 'WE DID NOT SAY WHAT'],
+  ['AISLE 1', 'TINNED FOOD'], ['AISLE 4', 'FRUIT'], ['AISLE 7', 'THINGS IN JARS'], ['AISLE 12B', 'YOU MISSED IT'], ['OFFER', '2 FOR THE PRICE OF 3'], ['WAS 4.99', 'NOW 5.99'], ['FRESH TODAY', 'BAKED YESTERDAY'], ['CLOSED', 'NEXT TILL PLEASE'], ['TILL 9', '10 ITEMS OR NONE'], ['BACK IN 5', 'WE DID NOT SAY WHAT'],
 ];
 const sign = labelSheet(SIGNS, 2, 512, 192, (k, [big, small], w, h) => { const deal = big === 'OFFER' || big[0] === 'W'; k.fillStyle = deal ? '#efb92f' : '#b8302a'; k.fillRect(0, 0, w, h); k.strokeStyle = deal ? '#a02a22' : '#fff6dc'; k.lineWidth = 7; k.strokeRect(10, 10, w - 20, h - 20); k.fillStyle = deal ? '#a02a22' : '#fff6dc'; fit(k, big, w / 2, 74, 440, 96); fit(k, small, w / 2, 144, 450, 44); });
 const WET = labelSheet([['WHOOPS', 'floor is wet']], 1, 256, 320, (k, [a, b], w, h) => { k.fillStyle = '#efc230'; k.fillRect(0, 0, w, h); k.fillStyle = '#2b2f35'; fit(k, a, w / 2, 236, 220, 60); fit(k, b, w / 2, 286, 220, 32); k.lineWidth = 16; k.lineCap = k.lineJoin = 'round'; k.strokeStyle = '#2b2f35'; k.beginPath(); k.arc(150, 46, 16, 0, 7); k.fill(); k.beginPath(); k.moveTo(138, 78); k.lineTo(112, 128); k.lineTo(160, 142); k.lineTo(196, 176); k.moveTo(112, 128); k.lineTo(66, 168); k.moveTo(136, 86); k.lineTo(186, 100); k.moveTo(134, 88); k.lineTo(88, 76); k.stroke(); });
@@ -208,14 +208,14 @@ function stick(p) { // on the back, wherever the back is on this body
 function scanned(p, dir) {
   if (p.invincible || p.riding || p.flying) return;
   sfx.scan(); if (sold > 0) { unstick(); return p.die('scan'); }
-  sold = 9; stick(p); sfx.till(); popup(p.pos.clone().setY(p.pos.y + 1.8), PRICE[p.species] ?? 'ITEM, ODD 1.99', 'big'); toast('SCANNED. TWICE AND YOU’RE SOLD', 2);
+  sold = 9; stick(p); sfx.till(); popup(p.pos.clone().setY(p.pos.y + 1.8), PRICE[p.species] ?? 'ITEM, ODD 1.99', 'big'); toast('GET SCANNED AGAIN AND YOU’RE SOLD', 2);
   p.vel.set(dir * 9, 0, p.vel.z * 0.3); p.carry = 0.35; p.vy = 5; p.onGround = false; p.iframes = Math.max(p.iframes, 1.1); G.camShake = Math.max(G.camShake, 0.3);
   burst(p.pos.clone().setY(0.8), { count: 10, color: 0xff5a40, glowy: true, speed: 3, up: 2, size: 0.06, life: 0.4 });
 }
 function unstick() { sold = 0; tag?.removeFromParent(); tagOn = null; }
 export function resetMarket() { unstick(); slip = 0; call = rand(5, 8); tann?.classList.remove('on'); was = null; }
 
-const TANNOY = [l => `Clean up on lane ${l}. It’s you.`, () => 'Would the owner of the frog please collect the frog.', () => 'Unexpected item in the running area.', l => `Lane ${l + 2} is now closed. So is lane ${l + 3}. Good luck.`, () => 'Today’s offer: nothing. While stocks last.', () => 'Staff announcement: help.', () => 'The trolleys are free. We cannot catch them.', () => 'Please do not run. You will only look guilty.', () => 'A child has been found in aisle 12B. It is running the place.', () => 'This store closes in four minutes. It opened in five.', () => 'Whoever is on the conveyor belt: you weigh too much.'];
+const TANNOY = [l => `Could somebody clean up whoever is on lane ${l}?`, () => 'Would the owner of the frog please collect the frog.', () => 'Unexpected item in the running area.', l => `Lanes ${l + 2} and ${l + 3} are now closed.`, () => 'There are no offers today.', () => 'Could any member of staff please come and help.', () => 'The trolleys have escaped, and we cannot catch them.', () => 'Please do not run in the shop.', () => 'A child has been found in aisle 12B and would like to be collected.', () => 'This store closes in four minutes.', () => 'Would the customer on the conveyor belt please get off.'];
 let deck = [];
 function announce(l) {
   if (!tann) { tann = document.createElement('div'); tann.id = 'tannoy'; tann.innerHTML = '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M6 15v10h7l13 9V6L13 15z" fill="#fff6dc"/><path d="M30 13q5 7 0 14M34 9q8 11 0 22" fill="none" stroke="#fff6dc" stroke-width="3" stroke-linecap="round"/></svg><p></p>'; document.body.append(tann); }

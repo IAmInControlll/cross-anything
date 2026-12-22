@@ -1,3 +1,4 @@
+import { aside } from './seed.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { pick } from './game.js';
@@ -33,7 +34,7 @@ const pools = new Map();
 export function variant(key, n, make) {
   let list = pools.get(key);
   if (!list) pools.set(key, list = []);
-  if (list.length < n) list.push(make());
+  if (list.length < n) list.push(aside(make));
   return pick(list);
 }
 export const cloneVariant = (key, n, make) => variant(key, n, () => bake(make())).clone(true);
@@ -41,7 +42,7 @@ export const cloneVariant = (key, n, make) => variant(key, n, () => bake(make())
 // Plain shapes, made once per size and shared. Never bend the one you get: it belongs to everybody.
 const shapes = new Map();
 export function shape(kind, ...size) {
-  const key = kind + size; if (!shapes.has(key)) shapes.set(key, new THREE[kind + 'Geometry'](...size)); return shapes.get(key);
+  const key = kind + size; if (!shapes.has(key)) shapes.set(key, aside(() => new THREE[kind + 'Geometry'](...size))); return shapes.get(key);
 }
 
 // Give every vertex of a geometry one colour (for merged crowds, grass and flowers).
