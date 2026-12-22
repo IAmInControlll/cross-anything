@@ -28,7 +28,7 @@ Known results that are fine:
 - `edges.js`: AIRPORT and FLATPÅKK have a few boxed-in spots, because their walls are the maze.
 - `same-road.js`: obstacles and coins may differ by a few centimetres. Worlds, lane types, speeds and traffic may not.
 - `worlds.js` and `games.js` use three browsers at once, so read their frame times as a hint. For real numbers use `play.js` with nothing else running.
-- `powers.js`: opening the terms and conditions or the call from Frog’s mum has one frame of about 60 to 75 ms. "Not possible here" means the event's own `can` said no, for example because there is nothing suitable nearby.
+- `powers.js`: "not possible here" means the event's own `can` said no, for example because there is nothing suitable nearby.
 - A run that starts within a few seconds of loading can have one frame of about 200 ms, because the menu has not finished getting things ready. The checks wait 9 seconds for that reason.
 
 ## Writing your own

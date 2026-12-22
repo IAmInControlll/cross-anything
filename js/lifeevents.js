@@ -14,7 +14,7 @@ import { busy } from './sixseven.js';
 import { PROPS, copy, MUM } from './lifeprops.js';
 import { list } from './record.js';
 import { wave } from './wave.js';
-import { terms, dealDue, dealGo } from './terms.js';
+import { terms, termsPage, dealDue, dealGo } from './terms.js';
 
 // Life happens while you are busy running from Death. One event at a time, a few seconds each.
 // Each entry in LIFE starts an event and returns { update(dt, slow), keys, key(k), stop() }:
@@ -90,6 +90,21 @@ function headSize(rig) { // half its width and height, once per character
   rig.head.quaternion.copy(q); rig.root.rotation.y = yaw; heads.set(rig.name, h); return h;
 }
 
+const HANDSET = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6.6 10.8c1.500 2.800 3.800 5.100 6.600 6.600l2.200-2.200c.3-.3.7-.4 1-.2 1.100.4 2.300.6 3.600.6.600 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.600 21 3 13.400 3 4c0-.6.4-1 1-1h3.500c.6 0 1 .4 1 1 0 1.200.2 2.400.6 3.600.1.3 0 .7-.2 1z"/></svg>';
+const ringing = n => `<div class="phone"><div class="scr"><small>${n ? 'she knows you hung up' : 'mobile'}</small><h2>Frog’s mum</h2><div class="who"><img src="${MUM}" alt=""></div><p>${n ? 'calling again' : 'is calling'}</p><div class="btns"><span class="no">${HANDSET}</span><span class="yes">${HANDSET}</span></div><div class="keyhint"><span><b>D</b> decline</span><span><b>A</b> answer</span></div></div></div>`; // n: how many times you have hung up on her
+const letter = n => `<div class="letter"><small>By hand, at speed</small><h2>Rent</h2><p>Dear tenant,</p><p>It is due. It was due yesterday too.</p><p class="sum">You owe: <b>whatever you’ve got</b></p><p class="sum">You have: <b>${n} coin${n === 1 ? '' : 's'}</b></p><p>The boiler is your problem.</p><p class="sig">Your landlord</p><div class="due">Due</div><div class="keyhint"><span><b>P</b> pay</span><span><b>N</b> not today</span></div></div>`;
+
+// The first time the browser draws one of these panels it has to stop and work out how. So each is shown once while nobody is
+// running, too faint to see. The photo of Mum comes last of all the things that get ready behind the menu, so wait for that.
+const pause = ms => new Promise(r => setTimeout(r, ms)), quiet = () => !S && sheet.hidden && (!G.running || P()?.dead);
+(async () => {
+  while (!MUM) await pause(200);
+  for (const [html, cls] of [[ringing(0), 'mum'], [termsPage([]), 'tc'], [letter(3), 'rent']]) {
+    while (!quiet()) await pause(400);
+    show(html, cls + ' unseen'); await pause(800); if (!S) sheet.hidden = true;
+  }
+})();
+
 // ======================= the events =======================
 // what the events in files of their own (wave.js, terms.js) get to work with
 const K = { put, drop, over, kicked, away, bowl, hint, show, sheet, stroll: s => { G.scene.add(s.g); strays.push(s); }, get face() { return FACE; } };
@@ -98,15 +113,12 @@ const LIFE = {
   // ---------- your mum rings ----------
   mum: { go() {
     const ASK = [['Are you eating properly?', 'a'], ['Have you got a coat on?', 'a'], ['That isn’t traffic, is it?', 'd'], ['You’re not near a road?', 'a'], ['Is somebody chasing you?', 'd'], ['Did you get my email?', 'a'], ['Am I on speaker?', 'd'], ['Are you sitting down?', 'a'], ['Is this a bad time?', 'd']];
-    const HANDSET = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6.6 10.8c1.500 2.800 3.800 5.100 6.600 6.600l2.200-2.200c.3-.3.7-.4 1-.2 1.100.4 2.300.6 3.600.6.600 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.600 21 3 13.400 3 4c0-.6.4-1 1-1h3.500c.6 0 1 .4 1 1 0 1.200.2 2.400.6 3.600.1.3 0 .7-.2 1z"/></svg>';
     const HELLO = ['Hello love, it’s only me.', 'Oh, you’re alive then.', 'Finally! I’ve been ringing all day.', 'Hello? Is this thing on?', 'It’s your mother. I won’t keep you.', 'I had a feeling something was chasing you.'], BYE = { all: 'Good. Love you. Look both ways.', some: 'We’ll talk about this on Sunday.', none: 'I’m not angry, I’m just disappointed.' };
     const say = (text, keys = []) => { bubble.innerHTML = `<p>${text}</p>${keys.length ? `<div class="keyhint">${caps(keys)}</div>` : ''}`; bubble.hidden = false; bubble.style.animation = 'none'; void bubble.offsetWidth; bubble.style.animation = ''; sfx.push(); };
-    const AGAIN = ['mobile', 'she knows you hung up'];
     let phase = '', t = 0, n = 0, beep = 0, asks = [], right = 0, cur = null, phone = null, cloud = null;
-    const face = () => `<img src="${MUM}" alt="">`;
     const ring = () => {
       phase = 'ring'; t = 0; beep = 0; G.lifePace = 0.3; unhint();
-      show(`<div class="phone"><div class="scr"><small>${AGAIN[n]}</small><h2>Frog’s mum</h2><div class="who">${face()}</div><p>${n ? 'calling again' : 'is calling'}</p><div class="btns"><span class="no">${HANDSET}</span><span class="yes">${HANDSET}</span></div><div class="keyhint"><span><b>D</b> decline</span><span><b>A</b> answer</span></div></div></div>`, 'mum');
+      show(ringing(n), 'mum');
     };
     const talk = () => {
       pickUp(); G.lifePace = 0.75; asks = shuffle(ASK).slice(0, 3); phone = put(copy(PROPS.phone)); G.handsFull = true; phase = 'hello'; t = 0; unhint(); say(P().species === 'frog' ? pick(HELLO) : pick(['Hello love. You sound different.', 'That’s not my Frog. Well, you’ll do.', 'You’re not Frog. Are you eating, though?']));
@@ -158,7 +170,7 @@ const LIFE = {
   rent: { go() {
     let phase = 'due', t = 0, knock = 0, thing = null, left = 0, y = 0; const n = G.coins;
     G.lifePace = 0.3;
-    show(`<div class="letter"><small>By hand, at speed</small><h2>Rent</h2><p>Dear tenant,</p><p>It is due. It was due yesterday too.</p><p class="sum">You owe: <b>whatever you’ve got</b></p><p class="sum">You have: <b>${n} coin${n === 1 ? '' : 's'}</b></p><p>The boiler is your problem.</p><p class="sig">Your landlord</p><div class="due">Due</div><div class="keyhint"><span><b>P</b> pay</span><span><b>N</b> not today</span></div></div>`, 'rent');
+    show(letter(n), 'rent');
     const evict = text => { phase = 'out'; t = 0; left = 9; G.lifePace = 1; sheet.hidden = true; toast(text, 2); sfx.bigHorn(); hint([['K', 'kick your things']], 'Your landlord is throwing your things out.'); };
     return {
       get keys() { return phase === 'due' ? 'pn' : ''; },

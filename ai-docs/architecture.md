@@ -171,6 +171,8 @@ The first time a material is drawn in a new way, the graphics card has to compil
 - New minigame: give it `warm()`, which returns the scene.
 - Something that turns see-through in the middle of a run: add it to `warmShaders` in `js/warm.js`. See-through is a different shader.
 - Something big: build it in pieces with `inSlices`.
+- A large panel in HTML: the browser also stops the first time it draws one. `js/lifeevents.js` shows the call, the terms and the rent letter once behind the menu, too faint to see (`#lifeSheet.unseen`). Add yours to that list.
+- A picture made in code: save it as a PNG. Chrome draws a JPEG in a way of its own, and the first one costs about 60 ms.
 
 A frame over 50 ms in `node tools/powers.js` or a number above 0 under "new shaders" shows what was missed.
 

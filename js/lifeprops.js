@@ -162,7 +162,7 @@ export async function shootMum() {
   r.setRenderTarget(rt); r.render(scene, cam); r.readRenderTargetPixels(rt, 0, 0, S, S, px); r.setRenderTarget(was); rt.dispose();
   const c = document.createElement('canvas'); c.width = c.height = S; const k = c.getContext('2d'), img = k.createImageData(S, S), half = THREE.DataUtils.fromHalfFloat;
   for (let y = 0; y < S; y++) for (let x = 0; x < S * 4; x++) { const v = half(px[(S - 1 - y) * S * 4 + x]); img.data[y * S * 4 + x] = x % 4 === 3 ? 255 : 255 * Math.min(1, v * 0.9) ** (1 / 2.2); }
-  k.putImageData(img, 0, 0); MUM = c.toDataURL('image/jpeg', 0.9);
+  k.putImageData(img, 0, 0); MUM = c.toDataURL(); // a PNG: Chrome draws a JPEG in a way of its own, and the first one stops the game
 }
 // once main.js has set the stage: take the photo and compile every shader in the background
 (function ready() {

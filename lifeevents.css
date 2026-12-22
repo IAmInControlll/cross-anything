@@ -1,6 +1,8 @@
 /* life events: calls, letters and what to press about them (js/lifeevents.js) */
 #life{position:fixed;inset:0;z-index:19;pointer-events:none}
 .title #life,.mission #life,.gesture #life,.working #life{visibility:hidden}
+/* shown once ahead of time, so that the first real one doesn't stop the game */
+#lifeSheet.unseen{visibility:visible;opacity:.01}
 #lifeHint{position:absolute;left:50%;top:22px;translate:-50% 0;text-align:center;width:max-content;max-width:min(620px,52vw)}
 #lifeHint .keyhint{justify-content:center;font-size:clamp(24px,1.9vw,38px)}
 #lifeHint p{margin:6px 0 0;font:400 clamp(18px,1.4vw,27px)/1.2 'Lilita One',system-ui;color:var(--cream);paint-order:stroke fill;-webkit-text-stroke:5px var(--ink);stroke-linejoin:round}
