@@ -41,6 +41,10 @@ This file holds the rules for every task. Details live in `ai-docs/`, one topic 
 - `_anatomy.html`, `.backups/` and the chat transcripts (`20*-*.txt`) are the owner's and are not in git. Leave them alone.
 - The repository is public. No personal names, emails or paths from somebody's computer in anything you commit.
 
+## Write down what the owner decides
+
+When the owner decides something about the game or turns an idea down, add it to [`ai-docs/design.md`](ai-docs/design.md) in the same piece of work, without being asked. Ideas they turned down go under "Turned down", so that nobody suggests them again. If a new decision replaces an old one, change the old line instead of adding a second. Only write down what they said, not what you think they would want.
+
 ## Words in the game
 
 The owner calls clipped, comma-spliced writing "sloppified" and wants none of it. Text in the game is **one natural phrase that says what happened or what to do**.
