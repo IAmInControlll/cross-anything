@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "description": "Browser checks for the game. The game itself has no dependencies to install.",
+  "dependencies": { "playwright-core": "^1.50.0" }
+}
