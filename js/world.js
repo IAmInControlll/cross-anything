@@ -622,15 +622,19 @@ export class World {
 }
 
 // Build one of everything before play starts, so nothing hitches the first time it appears.
-export function warmUp() {
-  stock(); stockScenery();
-  for (const kind of ['cyclist', 'footballer', 'log', 'rock', 'train', 'asteroid', 'pepperoni', 'cutter', 'skater', 'sweeper', 'chair', 'race', 'trolley', ...Object.keys(PARTY_MOVERS)]) for (let k = 0; k < (kind === 'skater' ? 40 : INDOOR.has(kind) ? 90 : 15); k++) for (const dir of [-1, 1]) makeMover(kind, dir);
+// breathe(percent): a chance to move the loading bar. early(object): start on its shaders while the rest is being built
+export async function warmUp(breathe, early) {
+  await breathe(41); stock(); await breathe(45); stockScenery(); await breathe(50);
+  for (const kind of ['cyclist', 'footballer', 'log', 'rock', 'train', 'asteroid', 'pepperoni', 'cutter', 'skater', 'sweeper', 'chair', 'race', 'trolley', ...Object.keys(PARTY_MOVERS)]) for (let k = 0; k < (kind === 'skater' ? 40 : INDOOR.has(kind) ? 90 : 15); k++) for (const dir of [-1, 1]) makeMover(kind, dir), await breathe(56);
   const made = [];
-  THEMES.forEach((theme, t) => {
+  for (const [t, theme] of THEMES.entries()) {
     for (const type of ['ground', ...Object.keys(theme.hazard)]) for (let k = 0; k < 2; k++) made.push(new Lane(-200 - made.length, type, theme, t, k === 0 && type === 'ground', undefined));
-  });
+    for (const l of made.slice(early.n)) early(l.group); early.n = made.length; await breathe(62 + t / THEMES.length * 14);
+  }
   for (const type of Object.keys(VEHICLES)) { const v = makeVehicle(type, 1); made[0].group.add(v.mesh); }
+  await breathe(77);
   for (const [key, make] of [['skin duck', duck], ['skin cow', cow], ['skin banana', bananaCar]]) made[0].group.add(cloneVariant(key, 1, make)); // for the duck event and the traffic swaps
-  made[0].group.add(godHand(), lightShaft(), openHand(), stockPark(), stockWedding(), stockPinball());
+  for (const [i, make] of [lightShaft, stockPark, stockWedding, stockPinball].entries()) { made[0].group.add(make()); await breathe(78 + i * 2); }
+  early(made[0].group);
   return { tidy: () => made.forEach(l => l.dispose()), tall: made.flatMap(l => l.tall.map(t => t.obj)) };
 }

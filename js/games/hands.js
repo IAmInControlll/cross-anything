@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { plastic } from '../fx.js';
-import { sculpt, rod, ball, smooth, dye, blob, sph, taper, ring, box, turn, at, size, kit, memo, grp, bead, detail, plumes, fuzzy, FUR, pigeon } from '../characters.js';
+import { carve, rod, ball, smooth, dye, blob, sph, taper, ring, box, turn, at, size, kit, memo, grp, bead, detail, plumes, fuzzy, FUR, pigeon } from '../characters.js';
 
 // Hands big enough to fill the screen. One for each playable character, all holding a ring the same way:
 // the ring's hole runs along x, its centre is at the origin, and the arm comes in from the lower left.
@@ -195,7 +195,7 @@ export function patHand() {
   const HIDE = 0xdcae9e, FURRY = 0x86648e, NAIL = 0xd8432e, root = new THREE.Group(), g = new THREE.Group(); g.scale.setScalar(1 / U); root.add(g);
   const mat = plastic(0xffffff, { vertexColors: true, roughness: 0.75 });
   const geo = memo('hand pat', () => {
-    const s = sculpt([B([2.05, 0.04, 0.02], 0.62, 0.66, 0.27), B([1.75, 0.1, 0.05], 0.4, 0.56, 0.24, { k: 0.2 }), R([2.3, 0, 0], 0.42, [3.2, -0.12, 0], 0.42, { k: 0.2 }),
+    const s = carve('hand pat', () => [B([2.05, 0.04, 0.02], 0.62, 0.66, 0.27), B([1.75, 0.1, 0.05], 0.4, 0.56, 0.24, { k: 0.2 }), R([2.3, 0, 0], 0.42, [3.2, -0.12, 0], 0.42, { k: 0.2 }),
       ...FINGERS.flatMap(({ a, b, c, r }, i) => [R(a, r[0], b, r[1], { k: 0.09 }), R(b, r[1], c, r[2], { k: 0.05 }), B(b, r[1] * 1.13, r[1] * 1.13, r[1] * 1.1, { k: 0.07 })])],
       { cell: 0.0095, k: 0.1 * U, color: HIDE, paint(c, x, y, z, nx, ny, nz) {
         const p = [x / U, y / U, z / U]; for (const f of FINGERS) for (const [q, w] of [[f.b, 0.5], [f.c, 0.35]]) { const e = Math.exp(-((p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2) / 0.022); dye(c, 0xb8706c, w * e * 0.8); }

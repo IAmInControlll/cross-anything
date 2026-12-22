@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { G, rand, laneOf, groundAt, toast } from './game.js';
 import { plastic, burst, dust, shockwave, sfx } from './fx.js';
-import { sculpt, rod, ball } from './characters.js';
+import { carve, memo, rod, ball } from './characters.js';
 
 // A hand reaches down out of the clouds, picks you up by the scruff, and puts you somewhere else.
 const SKIN = plastic(0xffffff, { vertexColors: true, roughness: 0.72 });
@@ -16,6 +16,8 @@ const FINGERS = [
   [[0.12, 1.02, 0.48], [0.48, 1, 0.63], [0.73, 0.83, 0.69], [0.86, 0.62, 0.68], 0.084],
   [[-0.14, 1.02, 0.1], [-0.4, 0.74, 0.02], [-0.36, 0.36, 0], [-0.075, 0.02, 0.01], 0.118],
 ];
+// can be put down half finished and picked up again, so it never holds up the menu
+const slowly = (key, prims, opts) => memo(key, () => carve(key, () => prims, opts));
 let model = null;
 function build() {
   const prims = [rod(0, 1.32, 0.24, 0.17, 0, 2.3, 0.26, 0.2, { k: 0.12 }), ball(0.03, 1.08, 0.23, 0.23, 0.27, 0.27, { k: 0.1 }), ball(-0.13, 1, 0.13, 0.15, 0.2, 0.15, { k: 0.1 })];
@@ -26,7 +28,7 @@ function build() {
   const tips = FINGERS.map(f => f[3]), joints = FINGERS.flatMap(f => [f[0], f[1], f[2]]), pink = new THREE.Color(0xd98a6c);
   const near = (list, x, y, z, s) => Math.max(...list.map(p => Math.exp(-((x - p[0]) ** 2 + (y - p[1]) ** 2 + (z - p[2]) ** 2) / s)));
   const g = new THREE.Group();
-  g.add(new THREE.Mesh(sculpt(prims, { cell: 0.028, k: 0.06, color: 0xe9b48e, paint(c, x, y, z) { c.lerp(pink, near(tips, x, y, z, 0.012) * 0.55 + near(joints, x, y, z, 0.012) * 0.3); } }), SKIN));
+  g.add(new THREE.Mesh(slowly('hand of god', prims, { cell: 0.028, k: 0.06, color: 0xe9b48e, paint(c, x, y, z) { c.lerp(pink, near(tips, x, y, z, 0.012) * 0.55 + near(joints, x, y, z, 0.012) * 0.3); } }), SKIN));
   // the sleeve: folded linen that widens upwards, with a gold hem
   const ring = 48, rows = 14, pos = [], idx = [];
   for (let j = 0; j <= rows; j++) for (let i = 0; i <= ring; i++) {
@@ -54,7 +56,7 @@ export function openHand() {
     const prims = [ball(0, 0, 0.05, 0.42, 0.13, 0.44, { k: 0.1 }), ball(0.02, 0.02, 0.36, 0.3, 0.13, 0.25, { k: 0.12 }), rod(0, 0.05, 0.5, 0.2, 0, 0.75, 1.05, 0.2, { k: 0.12 }), rod(0, 0.75, 1.05, 0.2, 0, 3.4, 1.7, 0.27, { k: 0.15 })];
     for (const [x, len, r] of [[-0.3, 0.56, 0.095], [-0.1, 0.68, 0.102], [0.11, 0.63, 0.1], [0.31, 0.47, 0.086]]) prims.push(rod(x, 0, -0.28, r * 1.1, x * 1.25, 0.03, -0.3 - len * 0.5, r, { k: 0.05 }), rod(x * 1.25, 0.03, -0.3 - len * 0.5, r, x * 1.4, 0, -0.3 - len, r * 0.8, { k: 0.03 }));
     prims.push(rod(-0.28, 0, 0.18, 0.15, -0.62, 0.02, -0.1, 0.11, { k: 0.08 }), rod(-0.62, 0.02, -0.1, 0.11, -0.74, 0, -0.36, 0.085, { k: 0.03 }));
-    palm = new THREE.Mesh(sculpt(prims, { cell: 0.03, k: 0.06, color: 0xe9b48e }), SKIN); palm.castShadow = true;
+    palm = new THREE.Mesh(slowly('open hand', prims, { cell: 0.03, k: 0.06, color: 0xe9b48e }), SKIN); palm.castShadow = true;
   }
   const g = new THREE.Group(); g.add(palm.clone()); return g;
 }

@@ -139,7 +139,7 @@ export const copy = o => o.clone(true);
 
 // ---------- your mum: the frog, in curlers. Photographed once, for her contact picture ----------
 export let MUM = '';
-export function shootMum() {
+export async function shootMum() {
   const S = 320, rig = makeCharacter('frog'), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, 0.1, 30), r = G.renderer;
   scene.background = new THREE.Color(0xd9a9a0); scene.environment = G.scene.environment; scene.environmentIntensity = 0.55;
   const key = new THREE.DirectionalLight(0xfff0dc, 2.6); key.position.set(-2, 3, -4); scene.add(key, new THREE.HemisphereLight(0xffffff, 0x8a6a60, 1.1), rig.root);
@@ -156,6 +156,7 @@ export function shootMum() {
   for (let i = 0; i < 13; i++) { const a = Math.PI * (0.12 + i / 12 * 0.76); scene.add(at(ball(0.026, 0xf6f0e2, GLOSS), Math.cos(a) * 0.2, head.y - 0.16 - Math.sin(a) * 0.06, head.z - Math.sin(a) * 0.24)); } // the good pearls
   cam.position.set(0.3, head.y + 0.2, head.z - 2.5); cam.lookAt(0, head.y + 0.03, head.z);
   const rt = new THREE.WebGLRenderTarget(S, S, { type: THREE.HalfFloatType, samples: 4 }), was = r.getRenderTarget(), px = new Uint16Array(S * S * 4);
+  r.setRenderTarget(rt); const built = r.compileAsync(scene, cam); r.setRenderTarget(was); await built; // in the background, or it stops the menu
   r.setRenderTarget(rt); r.render(scene, cam); r.readRenderTargetPixels(rt, 0, 0, S, S, px); r.setRenderTarget(was); rt.dispose();
   const c = document.createElement('canvas'); c.width = c.height = S; const k = c.getContext('2d'), img = k.createImageData(S, S), half = THREE.DataUtils.fromHalfFloat;
   for (let y = 0; y < S; y++) for (let x = 0; x < S * 4; x++) { const v = half(px[(S - 1 - y) * S * 4 + x]); img.data[y * S * 4 + x] = x % 4 === 3 ? 255 : 255 * Math.min(1, v * 0.9) ** (1 / 2.2); }
@@ -165,5 +166,5 @@ export function shootMum() {
 (function ready() {
   if (!G.compile) return setTimeout(ready, 60);
   if (G.running && !G.player?.dead && !G.userPaused) return setTimeout(ready, 400);
-  shootMum(); const all = group(...PROPS.people.slice(0, 1), PROPS.wasp, PROPS.clock, PROPS.umbrella, PROPS.van, PROPS.parcel, PROPS.ring, PROPS.charger, PROPS.roof, PROPS.guilt, PROPS.phone, PROPS.gum, ...PROPS.home.map(h => h.mesh)); G.compile(all).catch(() => {});
+  shootMum().catch(() => {}); const all = group(...PROPS.people.slice(0, 1), PROPS.wasp, PROPS.clock, PROPS.umbrella, PROPS.van, PROPS.parcel, PROPS.ring, PROPS.charger, PROPS.roof, PROPS.guilt, PROPS.phone, PROPS.gum, ...PROPS.home.map(h => h.mesh)); G.compile(all).catch(() => {});
 })();

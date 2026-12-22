@@ -254,9 +254,11 @@ function compose() {
 }
 
 // ---------- when ----------
-export function warmObit() { // the fonts, long before anybody dies
-  for (const f of ['700 40px "UnifrakturCook"', '900 40px "Playfair Display"', '400 30px "Old Standard TT"', 'italic 400 30px "Old Standard TT"', '700 30px "Old Standard TT"']) document.fonts?.load(f).catch(() => {});
+export async function warmObit() { // the fonts, long before anybody dies
   if (!grain) { const c = cv(8, 8); paper(c.getContext('2d'), 8); }
+  const css = document.querySelector('link[href*="css2?"]'); if (css && css.media !== 'all') await new Promise(r => css.addEventListener('load', r)); // their list loads late, so as not to hold up the game
+  for (const f of ['700 40px "UnifrakturCook"', '900 40px "Playfair Display"', '400 30px "Old Standard TT"', 'italic 400 30px "Old Standard TT"', '700 30px "Old Standard TT"']) document.fonts?.load(f).catch(() => {});
+
 }
 const spot = new THREE.Vector3(), face = p => { p.rig.head.getWorldPosition(spot).project(G.camera); return (1 - spot.y) / 2; }; // how far down the screen the head is, 0 to 1
 export function obitFrame(canvas) { // once a frame while dead, straight after the picture is drawn

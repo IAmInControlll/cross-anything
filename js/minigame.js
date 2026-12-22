@@ -4,6 +4,7 @@ import { plastic, sfx, burst } from './fx.js';
 import { cloneVariant } from './bake.js';
 import { C } from './combat.js';
 import { list, R } from './record.js';
+import { inSlices } from './characters.js';
 
 // Minigames: walk into an arcade cabinet and you are in the game on its screen for 20 to 40 seconds.
 // Each game is one file in js/games/ with a default export:
@@ -16,7 +17,8 @@ const GAMES = [];
 export const ready = Promise.all(['fight', 'penalty', 'lap', 'climb', 'ring'].map(name => import(`./games/${name}.js`).then(async m => {
   const g = m.default; GAMES.push(g);
   while (!G.compile) await new Promise(r => setTimeout(r, 100));
-  if (g.warm) await G.compile(g.warm());
+  let o; while (g.warm && !(o = inSlices(() => g.warm(), 7))) await new Promise(r => setTimeout(r, 8));
+  if (o) await G.compile(o);
 }).catch(e => console.info(`minigame ${name} is not available: ${e.message}`))));
 export { GAMES };
 

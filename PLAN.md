@@ -176,3 +176,10 @@ Working name.
 - `js/warm.js`: builds the see-through versions of materials while the menu is up. Anything new that turns see-through mid-run should be added there, or the first time will freeze the game.
 - Characters are sculpted a few milliseconds at a time (`inSlices` in `js/characters.js`).
 - `shape()` in `js/bake.js` shares plain shapes. Never bend one it gives you.
+
+## Loading (22 December 2026)
+
+- The loading screen is `#load` in `index.html`: the frog runs from Death along a road that is the progress bar. The first 40% is files arriving, the rest is `breathe(percent)` calls in `main.js` and `warmUp`.
+- `index.html` lists every script so they download together. Run `node preload.js` after adding or removing a file.
+- Only what the first run can need at once is built while loading. The hands, minigames, Mum's photo and the other characters get ready in small slices behind the menu, once `G.compile` exists.
+- Lilita One is stored in `fonts/`. The obituary fonts still come from Google and load late.

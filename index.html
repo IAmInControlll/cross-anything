@@ -5,19 +5,102 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Life</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M13.5 24h5q-.3 5-2.5 8-2.200-3-2.500-8z' fill='%2317130f'/%3E%3Cellipse cx='16' cy='17' rx='13.500' ry='8.500' fill='%238ccb2e'/%3E%3Cpath d='M10.500 6a5.500 5 0 0 1 11 0z' fill='%2317130f'/%3E%3Cpath d='M9.500 5.600h13v1.700h-13z' fill='%23c8262c'/%3E%3Ccircle cx='16' cy='1.300' r='1.300' fill='%23c8262c'/%3E%3Ccircle cx='8.500' cy='10' r='5.300' fill='%23ffb81c'/%3E%3Ccircle cx='23.500' cy='10' r='5.300' fill='%23ffb81c'/%3E%3Cellipse cx='8.500' cy='10' rx='3.600' ry='1.900'/%3E%3Cellipse cx='23.500' cy='10' rx='3.600' ry='1.900'/%3E%3Cpath d='M16 19.500C11 17.500 5.500 20 5 30c1.500-5.500 5-7.500 11-7.800 6 .3 9.500 2.300 11 7.800C26.500 20 21 17.500 16 19.500z' fill='%2317130f'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/lilita-one.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Gochi+Hand&family=Lilita+One&family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&family=Playfair+Display:wght@900&family=UnifrakturCook:wght@700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gochi+Hand&family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&family=Playfair+Display:wght@900&family=UnifrakturCook:wght@700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="lifeevents.css">
 <script type="importmap">
 { "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
+<!-- every script the game needs, so they all download at once. After adding or removing a file run: node preload.js -->
+<!-- preload -->
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/environments/RoomEnvironment.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/geometries/RoundedBoxGeometry.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/math/SimplexNoise.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/EffectComposer.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/GTAOPass.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/MaskPass.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/OutputPass.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/Pass.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/RenderPass.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/ShaderPass.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/CopyShader.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/FXAAShader.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/GTAOShader.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/LuminosityHighPassShader.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/OutputShader.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/PoissonDenoiseShader.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/BufferGeometryUtils.js">
+<link rel="modulepreload" href="js/actions.js">
+<link rel="modulepreload" href="js/ads.js">
+<link rel="modulepreload" href="js/bake.js">
+<link rel="modulepreload" href="js/boss.js">
+<link rel="modulepreload" href="js/camera.js">
+<link rel="modulepreload" href="js/chaos.js">
+<link rel="modulepreload" href="js/characters.js">
+<link rel="modulepreload" href="js/chaser.js">
+<link rel="modulepreload" href="js/combat.js">
+<link rel="modulepreload" href="js/combos.js">
+<link rel="modulepreload" href="js/funeral.js">
+<link rel="modulepreload" href="js/fx.js">
+<link rel="modulepreload" href="js/game.js">
+<link rel="modulepreload" href="js/gfx.js">
+<link rel="modulepreload" href="js/hand.js">
+<link rel="modulepreload" href="js/heroes.js">
+<link rel="modulepreload" href="js/idle.js">
+<link rel="modulepreload" href="js/kit.js">
+<link rel="modulepreload" href="js/labels.js">
+<link rel="modulepreload" href="js/lifeevents.js">
+<link rel="modulepreload" href="js/lifeprops.js">
+<link rel="modulepreload" href="js/main.js">
+<link rel="modulepreload" href="js/market.js">
+<link rel="modulepreload" href="js/minigame.js">
+<link rel="modulepreload" href="js/minimap.js">
+<link rel="modulepreload" href="js/mission.js">
+<link rel="modulepreload" href="js/moons.js">
+<link rel="modulepreload" href="js/notify.js">
+<link rel="modulepreload" href="js/numbers.js">
+<link rel="modulepreload" href="js/obituary.js">
+<link rel="modulepreload" href="js/office.js">
+<link rel="modulepreload" href="js/paper.js">
+<link rel="modulepreload" href="js/park.js">
+<link rel="modulepreload" href="js/partysounds.js">
+<link rel="modulepreload" href="js/partytextures.js">
+<link rel="modulepreload" href="js/physics.js">
+<link rel="modulepreload" href="js/pinball.js">
+<link rel="modulepreload" href="js/pitch.js">
+<link rel="modulepreload" href="js/player.js">
+<link rel="modulepreload" href="js/reaper.js">
+<link rel="modulepreload" href="js/record.js">
+<link rel="modulepreload" href="js/rides.js">
+<link rel="modulepreload" href="js/roller.js">
+<link rel="modulepreload" href="js/run.js">
+<link rel="modulepreload" href="js/scenery.js">
+<link rel="modulepreload" href="js/sixseven.js">
+<link rel="modulepreload" href="js/smear.js">
+<link rel="modulepreload" href="js/taxes.js">
+<link rel="modulepreload" href="js/textures.js">
+<link rel="modulepreload" href="js/title.js">
+<link rel="modulepreload" href="js/vehicles.js">
+<link rel="modulepreload" href="js/voices.js">
+<link rel="modulepreload" href="js/warm.js">
+<link rel="modulepreload" href="js/wedcast.js">
+<link rel="modulepreload" href="js/wedding.js">
+<link rel="modulepreload" href="js/work.js">
+<link rel="modulepreload" href="js/world.js">
+<!-- /preload -->
 </head>
-<body class="title">
+<body class="title loading">
 <div id="game"></div>
+<div id="curtain"></div>
 
 <div id="hud">
   <div id="score">0</div>
@@ -62,6 +145,13 @@
 
 <div id="overlay">
   <h1>Life</h1>
+  <div id="load" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100">
+    <div class="road"><div class="run">
+      <svg class="cloud" viewBox="0 0 90 60" aria-hidden="true"><path d="M20 54C4 54 0 38 11 32 7 17 25 9 35 17 42 3 64 5 66 20c14-3 24 9 17 20 5 9-3 15-13 14z" fill="#3a1f4d"/><path d="M36 28l15 7-3 5-12-4zM76 28l-15 7 3 5 12-4z" fill="#ff2a1a"/></svg>
+      <svg class="frog" viewBox="0 0 32 32" aria-hidden="true"><path d="M13.500 24h5q-.3 5-2.500 8-2.200-3-2.500-8z" fill="#17130f"/><ellipse cx="16" cy="17" rx="13.500" ry="8.500" fill="#8ccb2e"/><path d="M10.500 6a5.500 5 0 0 1 11 0z" fill="#17130f"/><path d="M9.500 5.600h13v1.700h-13z" fill="#c8262c"/><circle cx="16" cy="1.300" r="1.300" fill="#c8262c"/><circle cx="8.500" cy="10" r="5.300" fill="#ffb81c"/><circle cx="23.500" cy="10" r="5.300" fill="#ffb81c"/><ellipse cx="8.500" cy="10" rx="3.600" ry="1.900"/><ellipse cx="23.500" cy="10" rx="3.600" ry="1.900"/><path d="M16 19.500C11 17.500 5.500 20 5 30c1.500-5.500 5-7.500 11-7.800 6 .3 9.500 2.300 11 7.800C26.500 20 21 17.500 16 19.500z" fill="#17130f"/></svg>
+    </div></div>
+    <p></p>
+  </div>
   <button id="play" class="keyhint"><b>Enter</b> play</button>
   <button id="fear" class="keyhint" hidden></button>
   <div class="how keyhint">
@@ -118,6 +208,22 @@
 <div id="vhs" hidden><span>◀◀ REW</span></div>
 <div id="cctv" hidden><span id="cctvTime"></span><span>CAM 04</span></div>
 
-<script type="module" src="js/main.js"></script>
+<script>
+// The loading screen. The first 40% is files arriving, the rest is main.js getting everything ready.
+{
+  const STAGES = [[0, 'Being born'], [20, 'Learning to walk'], [40, 'Doing the homework'], [54, 'Getting a job'], [68, 'Paying taxes'], [82, 'Having a midlife crisis'], [93, 'Looking both ways']];
+  const box = document.getElementById('load'), run = box.querySelector('.run'), text = box.querySelector('p'), wanted = document.querySelectorAll('link[rel=modulepreload]').length;
+  let at = -1, got = 0, broke = false;
+  window.loading = n => {
+    if (n <= at) return; at = n; run.style.transform = `translateX(${n}%)`; box.setAttribute('aria-valuenow', Math.round(n));
+    if (!broke) text.textContent = STAGES.findLast(s => n >= s[0])[1];
+  };
+  loading(0); document.fonts.load('90px "Lilita One"').catch(() => {});
+  for (const l of document.querySelectorAll('link[rel=modulepreload]')) l.addEventListener('load', () => loading(++got / wanted * 40));
+  const oops = () => { if (!document.body.classList.contains('loading')) return; broke = true; text.textContent = 'Life didn\'t load. Check your internet, then refresh.'; };
+  addEventListener('error', oops); addEventListener('unhandledrejection', oops); window.loadFailed = oops;
+}
+</script>
+<script type="module" src="js/main.js" onerror="loadFailed()"></script>
 </body>
 </html>

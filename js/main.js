@@ -39,7 +39,7 @@ import { updateCombos, resetCombos, showCombos, warmCombos } from './combos.js';
 import { updateFuneral, resetFuneral, yourFuneral, warmFuneral } from './funeral.js';
 import { died, obitFrame, closeObit, saveObit, warmObit } from './obituary.js';
 import { initGfx, watchSpeed, gfxControl, texel } from './gfx.js';
-import { warmShaders, seeThrough, inTurn } from './warm.js';
+import { warmShaders, seeThrough, inTurn, breathe } from './warm.js';
 import { initCamera, updateCamera, placeCamera, parkCamera, startIntro, skipIntro, lensPass } from './camera.js';
 
 // signs are painted on canvases, so the font has to be there first (but never wait long for it)
@@ -325,6 +325,7 @@ showFear();
 
 // ---------------- input ----------------
 addEventListener('keydown', e => {
+  if (document.body.classList.contains('loading')) return;
   const k = e.key;
   audio.unlocked = true;
   if (!$('quiz').hidden) { if (!e.ctrlKey && !e.metaKey && !e.altKey) quizKey(e); return; }
@@ -575,15 +576,21 @@ function frame(now) {
   if (over) obitFrame(renderer.domElement); // the photo has to be taken before the browser clears the canvas
 }
 // draw one of everything now, both chasers and the lens included, so the opening shot doesn't stall on shaders
-const { tidy, tall } = warmUp(), rides = warmRides(makeCharacter('frog'));
+const early = o => { const was = renderer.getRenderTarget(); renderer.setRenderTarget(composer.readBuffer); renderer.compile(o, camera, scene); renderer.setRenderTarget(was); }; early.n = 0;
+const { tidy, tall } = await warmUp(breathe, early), rides = warmRides(makeCharacter('frog'));
+await breathe(88);
 scene.add(rides, bossRig(), paperMesh(), warmMoon(), warmCombos(), warmFuneral());
 resetRoller(); showBoth();
 lensPass.enabled = true;
-renderer.setRenderTarget(composer.readBuffer); renderer.compile(scene, camera); renderer.setRenderTarget(null);
 // compile a model's shaders in the background, for the same buffer the game draws into
-G.compile = obj => { const was = renderer.getRenderTarget(); renderer.setRenderTarget(composer.readBuffer); const done = renderer.compileAsync(obj, camera, scene); renderer.setRenderTarget(was); return done; };
+const compile = obj => { const was = renderer.getRenderTarget(); renderer.setRenderTarget(composer.readBuffer); const done = renderer.compileAsync(obj, camera, scene); renderer.setRenderTarget(was); return done; };
+await breathe(90); await compile(scene); loading(94); await breathe(95);
 composer.render();
 lensPass.enabled = false;
 tidy(); clearScene();
+// the menu is ready before the curtain goes up
+titleScene(0.016); await breathe(97); await compile(scene); composer.render(); loading(100);
+G.compile = compile; // from here on the characters, minigames and life events get themselves ready behind the menu
 G.seeThrough = seeThrough; G.inTurn = inTurn; setTimeout(() => warmShaders({ tall, rides }), 50);
 requestAnimationFrame(frame);
+document.body.classList.remove('loading');

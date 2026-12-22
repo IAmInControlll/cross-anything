@@ -1217,14 +1217,13 @@ const warmNext = async () => {
   const name = warm[0];
   if (!name) {
     const o = ghosts.shift(); if (!o) return;
-    if (busy) { ghosts.unshift(o); return setTimeout(warmNext, 400); }
-    await G.inTurn(G.seeThrough(o)).catch(() => {}); return setTimeout(warmNext, 8);
+    await G.inTurn(G.seeThrough(o), busy ? 1 : 3).catch(() => {}); return setTimeout(warmNext, busy ? 250 : 8);
   }
   const rig = inSlices(() => makeCharacter(name), busy ? 1.5 : 7); if (!rig) return setTimeout(warmNext, busy ? 12 : 1);
   warm.shift(); const parts = [rig.root, rig.pet].filter(Boolean); ghosts.push(...parts);
   Promise.all(parts.map(o => G.compile(o))).catch(() => {}).then(() => ready.add(name)); setTimeout(warmNext, 8);
 };
 setTimeout(warmNext, 0);
-export { sculpt, rod, ball };
+export { sculpt, carve, rod, ball };
 export { pigeon, pigeonSkin, fuzzy, FUR, plumes }; // for the close-up hands in games/hands.js
 export { at, grp, both, smooth, memo, kit, dye, blob, sph, taper, lathe, box, ring, bead, turn, size, sole, addEyes, biped, finish, detail, field, skinAt }; // for heroes.js
