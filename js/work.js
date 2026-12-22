@@ -1,8 +1,9 @@
-import { G, pick, toast } from './game.js';
+import { G, pick, toast, laneOf } from './game.js';
 import { sfx } from './fx.js';
 import { C } from './combat.js';
 import { rollerGap, pushRollerBack } from './roller.js';
 import { push } from './notify.js';
+import { list } from './record.js';
 
 // Work: your computer pops up mid-run and your boss wants something NOW. Type it without a mistake.
 // Whatever is chasing you keeps coming the whole time, only slower.
@@ -22,8 +23,9 @@ const JOBS = [
 const LATE = ['WHERE IS IT?!', 'I’M NOT ANGRY. I’M SHOUTING', 'MY DOG TYPES FASTER', 'HELLO?? IT’S ONE LINE', 'DO YOU EVEN WORK HERE'], DONE = ['FINE.', 'WHO ASKED FOR THIS?', 'ACTUALLY WE CANCELLED THAT', 'OK. NOW DO IT AGAIN IN BLUE', 'GOOD. YOU’RE STILL FIRED'];
 let S = null, deck = [];
 export const working = () => !!S;
-export function startWork(app) {
-  const p = G.player; if (S || G.mission || G.paused || p.dead || p.rewinding || p.dive || p.riding) return;
+export function startWork(app, boss = false) {
+  const p = G.player; if (S || G.lifeOn || G.mission || G.paused || p.dead || p.rewinding || p.dive || p.riding) return;
+  if (!app && !boss && G.world.theme(laneOf(p.pos.z)).boss) return; // in the office only he hands it out
   if (!deck.length) deck = [...JOBS].sort(() => Math.random() - 0.5);
   const job = JOBS.find(j => j.kind === app) ?? deck.pop(), word = pick(job.words), secs = Math.round(6 + word.length * 0.45);
   S = { job, word, n: 0, left: secs, secs, shout: pick(job.boss), typos: 0, tries: 1, out: 0, told: 0 }; p.vel.set(0, 0, 0); G.keys.clear(); pushRollerBack(12);
@@ -39,6 +41,7 @@ export function workKey(e) {
   e.preventDefault(); if (S.out || e.repeat) return;
   if (e.key.toLowerCase() === S.word[S.n].toLowerCase()) {
     S.n++; sfx.key(); draw(); if (S.n < S.word.length) return;
+    list('work', { app: S.job.app, kind: S.job.kind, word: S.word, typos: S.typos, tries: S.tries });
     const bonus = S.typos ? 400 : 1000; C.points += bonus; S.out = 1.1; S.shout = pick(DONE); S.bonus = bonus; $('workBox').className = 'sent'; sfx.ding(); sfx.yell(S.shout); say();
   } else { // one typo and it's from the top
     S.typos++; S.n = 0; sfx.wrong(); draw(); const b = $('workBox'); b.className = ''; void b.offsetWidth; b.className = 'typo';

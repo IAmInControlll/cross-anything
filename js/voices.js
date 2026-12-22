@@ -37,6 +37,7 @@ export function voices({ ctx, out, noise, tone }) {
     e.g.gain.cancelScheduledValues(t); e.g.gain.setTargetAtTime((race ? 0.1 : 0.17) * (0.55 + load * 0.45), t, 0.04); e.g.gain.setTargetAtTime(0, t + 0.16, 0.07);
   }
   return {
+    sing,
     // a referee's whistle: two notes beating against each other with a pea rattling about
     whistle: (blasts = 1) => {
       const a = ctx(); let at = a.currentTime;
@@ -57,6 +58,11 @@ export function voices({ ctx, out, noise, tone }) {
         if (random() < 0.6) noise({ dur: 0.035, vol: 0.16, freq: rand(1800, 4200), type: 'bandpass', q: 1, delay: at }); // consonants
         at += dur + rand(0.015, 0.05);
       }
+    },
+    // the shop's loudspeaker: bing, bong, and somebody holding the microphone too close
+    tannoy: () => {
+      tone({ type: 'triangle', f0: 784, dur: 0.7, vol: 0.2 }); tone({ type: 'triangle', f0: 622, dur: 0.9, vol: 0.2, delay: 0.32 }); let at = 1;
+      for (let i = 0; i < 9; i++) { const f = rand(165, 200) * (i > 6 ? 0.88 : 1), dur = rand(0.1, 0.17); sing({ pitch: [[0, f], [0.4, f * 1.08], [1, f * 0.93]], mouth: [[0, pick(['u', 'i'])], [0.4, pick(['a', 'e', 'o', 'ae'])], [1, pick(['e', 'u'])]], dur, vol: 0.14, size: 1.25, breath: 0.35, rasp: 0.2, delay: at }); at += dur + rand(0.02, 0.07); }
     },
     scream: () => { const f = rand(430, 640), dur = rand(0.75, 1.1); sing({ pitch: [[0, f * 0.8], [0.12, f * 1.45], [0.45, f * 1.3], [1, f * 0.55]], mouth: [[0, 'e'], [0.15, 'a'], [0.7, 'a'], [1, 'o']], dur, vol: 0.2, size: 1.15, breath: 0.3, wobble: 22, rate: 8, rasp: 0.25 }); },
     moo: () => { const f = rand(92, 118), dur = rand(1.2, 1.6); sing({ pitch: [[0, f * 0.85], [0.3, f * 1.3], [0.7, f * 1.22], [1, f * 0.7]], mouth: [[0, 'u'], [0.22, 'u'], [0.5, 'o'], [0.85, 'o'], [1, 'u']], dur, vol: 0.42, size: 0.72, breath: 0.12, wobble: 2.5, rate: 5, env: [[0, 0], [0.12, 0.6], [0.4, 1], [0.8, 0.8], [1, 0]] }); },

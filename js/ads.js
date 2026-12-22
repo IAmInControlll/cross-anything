@@ -1,6 +1,7 @@
 import { G, pick, toast } from './game.js';
 import { sfx } from './fx.js';
 import { C } from './combat.js';
+import { list } from './record.js';
 
 // Ten fake adverts, on a telly, in the newspaper or up on a billboard. Each leaves you with something different.
 const $ = id => document.getElementById(id), P = () => G.player;
@@ -47,7 +48,7 @@ function close() {
   clearInterval(timer); showing = null; $('ad').hidden = true; G.keys.clear();
   if ($('pause').hidden) G.paused = false; // you may have clicked away and paused meanwhile
   P().grace = Math.max(P().grace, 1);
-  ad.done();
+  ad.done(); list('ads', ad.id);
 }
 // while an advert is up, it has the keyboard
 addEventListener('keydown', e => {

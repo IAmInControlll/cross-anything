@@ -1203,4 +1203,5 @@ const warmNext = () => {
 };
 globalThis.requestIdleCallback?.(warmNext);
 export { sculpt, rod, ball };
+export { pigeon, pigeonSkin, fuzzy, FUR, plumes }; // for the close-up hands in games/hands.js
 export { at, grp, both, smooth, memo, kit, dye, blob, sph, taper, lathe, box, ring, bead, turn, size, sole, addEyes, biped, finish, detail, field, skinAt }; // for heroes.js

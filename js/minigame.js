@@ -3,6 +3,7 @@ import { G, rand, pick, toast } from './game.js';
 import { plastic, sfx, burst } from './fx.js';
 import { cloneVariant } from './bake.js';
 import { C } from './combat.js';
+import { list, R } from './record.js';
 
 // Minigames: walk into an arcade cabinet and you are in the game on its screen for 20 to 40 seconds.
 // Each game is one file in js/games/ with a default export:
@@ -12,7 +13,7 @@ import { C } from './combat.js';
 // ctx: { root, base, player, held(key), pressed(key), hud(html), bar(0..1) }. Build everything inside ctx.root
 // (it sits high above the lanes at ctx.base). Set done to leave. Keys use KeyboardEvent.key, letters in lower case.
 const GAMES = [];
-export const ready = Promise.all(['fight', 'penalty', 'lap', 'climb'].map(name => import(`./games/${name}.js`).then(async m => {
+export const ready = Promise.all(['fight', 'penalty', 'lap', 'climb', 'ring'].map(name => import(`./games/${name}.js`).then(async m => {
   const g = m.default; GAMES.push(g);
   while (!G.compile) await new Promise(r => setTimeout(r, 100));
   if (g.warm) await G.compile(g.warm());
@@ -48,8 +49,8 @@ export function resetArcade() { next = 9; last = null; }
 export function arcadeFor(i) {
   if (!GAMES.length || i < next) return null;
   next = i + Math.round(rand(13, 19));
-  if (!GAMES.some(g => g.id !== 'penalty')) return null;
-  const game = pick(GAMES.filter(g => g.id !== 'penalty' && (g !== last || GAMES.length < 3))); last = game; // penalties live on the football pitch
+  if (!GAMES.some(g => !g.place && g.id !== 'penalty')) return null;
+  const game = pick(GAMES.filter(g => !g.place && g.id !== 'penalty' && (g !== last || GAMES.length < 3))); last = game; // penalties live on the football pitch, and games with a place live there
   const g = cloneVariant('arcade ' + game.id, 1, () => cabinetModel(game)); g.scale.setScalar(1.15);
   return { game, mesh: g };
 }
@@ -80,7 +81,7 @@ export function updateGame(dt, camera, real) {
   if (s.play.done) finish(s.play.done);
 }
 function finish({ won, points = 0, coins = 0, text }) {
-  const s = S; endGame(); whiteout(); s.onDone({ won, points });
+  const s = S; list('games', { id: s.game.id, title: s.game.title, won, at: R.t }); endGame(); whiteout(); s.onDone({ won, points });
   if (points) C.points += points;
   if (coins) { G.coins += coins; G.player.updateNecklace(); sfx.coin(); }
   if (won) { sfx.ding(); sfx.jingle(); burst(G.player.pos.clone().setY(1.5), { count: 30, color: [0xffe27a, 0xff5a8a, 0x3aa0e0], glowy: true, speed: 6, up: 5, size: 0.1, life: 1 }); }

@@ -235,3 +235,29 @@ background:radial-gradient(circle at calc(var(--l)*.75) 50%,#26302a 0 calc(var(-
 #work>.keyhint{position:absolute;left:50%;bottom:14px;translate:-50% 0;margin:0;font-size:22px}
 @media (prefers-reduced-motion:reduce){#workBox,#workBox.typo,#boss.yell svg,#creep:after,.cap.tap{animation:none}#push{transition:opacity .2s}}
 #boss{display:flex;flex-direction:column-reverse;top:2%}#boss svg{width:min(170px,14vw,24vh);margin:4px 0 0 34%}#work>.keyhint{left:216px;bottom:26px;translate:none}
+
+/* the office: what the boss barks at you. The supermarket: the loudspeaker */
+#bark{position:fixed;left:0;top:0;max-width:min(270px,24vw);padding:13px 17px;border-radius:16px;background:#fffdf4;color:#b8231c;font:400 clamp(18px,1.75vw,25px)/1.12 'Lilita One';text-align:center;box-shadow:0 0 0 4px var(--ink);pointer-events:none;opacity:0;transition:opacity .15s;z-index:11}
+#bark.on{opacity:1}#bark p{margin:0;text-wrap:balance}#bark.on p{animation:barkIn .2s cubic-bezier(.2,1.5,.4,1)}@keyframes barkIn{from{transform:scale(.7) rotate(-4deg)}}
+#bark:after{content:'';position:absolute;top:50%;left:-13px;width:18px;height:18px;margin-top:-9px;background:#fffdf4;transform:rotate(45deg);box-shadow:-4px 4px 0 var(--ink)}#bark.flip:after{left:auto;right:-13px;box-shadow:4px -4px 0 var(--ink)}
+#tannoy{position:fixed;left:50%;top:16px;max-width:min(620px,46vw);display:flex;gap:12px;align-items:center;padding:9px 18px;border-radius:12px;background:#a52a24;color:var(--cream);font:400 clamp(18px,1.6vw,24px)/1.15 'Lilita One';pointer-events:none;translate:-50% -130px;transition:translate .3s cubic-bezier(.2,1.2,.4,1);z-index:12}
+#tannoy.on{translate:-50% 0}#tannoy svg{width:32px;flex:none}#tannoy p{margin:0;text-wrap:balance}
+.title #bark,.title #tannoy,.mission #bark,.mission #tannoy,.gesture #bark,.gesture #tannoy,.working #bark,.working #tannoy{visibility:hidden!important}
+@media (prefers-reduced-motion:reduce){#bark.on p{animation:none}#tannoy{transition:none}}
+
+/* the end: what to do next on the right, where it never moves, and the obituary on the left */
+#dead{flex-direction:row;justify-content:flex-end;padding:0 4vw 60px 0}
+#deadSide{width:min(500px,40vw);display:flex;flex-direction:column;align-items:center}
+#dead h1{font-size:clamp(44px,6vw,92px);-webkit-text-stroke-width:14px}#deadScore{margin-top:18px}
+#dead #again{margin-top:14px}#dead button+button,#dead #saveBtn{margin-top:4px;font-size:26px}#dead .small{margin:8px 0 4px}
+#obit{--h:min(calc(100vh - 32px),calc(52vw / var(--r,.8)));position:absolute;left:calc(27.500vw - var(--h)*var(--r,.8)/2);top:calc(50vh - var(--h)/2);height:var(--h);box-shadow:0 2px 3px #0006,0 18px 50px #000a;transform:rotate(-.8deg);animation:paper .6s cubic-bezier(.2,.8,.25,1)}
+@keyframes paper{from{transform:translateY(105vh) rotate(3deg)}}
+body:has(#dead:not([hidden])) :is(#life,#bark,#tannoy,#hud,#map,#moves,#buffs,#combo,#warn,#push,#comboTip,#toast,#popups){visibility:hidden}
+@media (max-width:860px){#dead{flex-direction:column;justify-content:flex-end;padding:0 0 64px}#deadSide{width:94vw}#dead h1,#dead .stats,#deadBest{display:none}#deadScore{font-size:44px}#obit{--h:min(calc(100vh - 380px),calc(90vw / var(--r,.8)));left:calc(50vw - var(--h)*var(--r,.8)/2);top:12px}}
+@media (max-height:620px){#dead .stats{display:none}}
+@media (prefers-reduced-motion:reduce){#obit{animation:fade .3s}}
+
+/* two keys at once */
+#comboTip{position:fixed;left:50%;top:27%;transform:translateX(-50%);font-size:24px;gap:4px 22px;pointer-events:none;z-index:21;white-space:nowrap;animation:fade .2s}
+#legend #capInfo{margin-top:12px;min-height:54px}#legend h3{margin:6px 0 5px;font:400 22px 'Lilita One';color:var(--gold)}#legend h3 span{color:#e8dfc4;font-size:17px;margin-left:8px}
+#comboList{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(245px,1fr));gap:4px 20px;font-size:13.5px;line-height:1.25}#comboList .keyhint{display:block;font-size:17px}#comboList li>span+span::first-letter{text-transform:uppercase}#comboList li>span+span{display:block}#comboList li:not(.got){opacity:.55}

@@ -53,6 +53,7 @@ const faded = new Map();
 export function setFaded(obj, on) {
   if (!!obj.userData.faded === on) return;
   obj.userData.faded = on;
+  if (obj.userData.aside) { obj.visible = !on; return; } // hanging signs and lights: out of the way altogether
   obj.traverse(o => {
     if (!o.isMesh) return;
     if (Array.isArray(o.material) || Array.isArray(o.solidMat)) { o.visible = !on; o.solidMat = null; return; } // signs just step aside

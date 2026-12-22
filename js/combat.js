@@ -3,6 +3,8 @@ import { G, LANE, HALF_W, rand, pick, clamp, laneOf, groundAt, toast } from './g
 import { sfx, popup, dust, impactStar, sparks, swoosh, afterimage, burst, shockwave, plastic } from './fx.js';
 import { launch, breakProp, yankProp, kickBody, throwMesh, bodies } from './physics.js';
 import { setFaded } from './bake.js';
+import { R, count, struck } from './record.js';
+import { newMoon } from './moons.js';
 
 // ======================= score, combos, multiplier =======================
 export const C = { points: 0, combo: 0, timer: 0, mult: 1, bestCombo: 0, fury: 0 };
@@ -49,13 +51,14 @@ const facing = () => new THREE.Vector3(-Math.sin(P().yaw), 0, -Math.cos(P().yaw)
 const moverPos = (m, l) => new THREE.Vector3(m.x, (m.h ?? 1.4) / 2 + (m.y ?? 0), l.z);
 
 // how: 'spin' (deflects it back down the lane), 'drop' (sends it flying), 'giant', 'tornado'
-export function hitVehicle(m, l, how) {
+export function hitVehicle(m, l, how, by) { // by: only for the record, when it wasn't you
   if (m.kind === 'train') {
     if (!P().has('fury')) return 'train';
     how = 'fury'; m.mass = 6; m.hp = 1; m.score = 1000; // fury derails trains
   }
   const p = P(), pos = moverPos(m, l);
-  const power = { spin: 1, drop: 3, giant: 6, tornado: 2, fury: 9 }[how] ?? 1;
+  const kicked = !by && (how === 'drop' || p.spinT > 0 || p.has('tornado')), what = by ?? (kicked ? 'kick' : p.slide && !p.has('giant') ? 'slide' : how);
+  const power = how === 'spin' && p.has('giant') ? 6 : { spin: 1, drop: 3, giant: 6, tornado: 2, fury: 9 }[how] ?? 1;
   m.dmg = (m.dmg ?? 0) + power;
   const hp = m.hp ?? 1, mass = m.mass ?? 1;
   const away = pos.clone().sub(p.pos).setY(0);
@@ -92,8 +95,10 @@ export function hitVehicle(m, l, how) {
     vel = away.clone().multiplyScalar(22 / Math.sqrt(mass)).setY(18);
   }
   const perfect = how === 'spin' && approaching(m, l);
-  const b = launch(m, l, { vel, derail: m.kind === 'train', ang: new THREE.Vector3(rand(-9, 9), rand(-9, 9), rand(-9, 9)).multiplyScalar(m.kind === 'train' ? 0.2 : 1), credit: true, moon: how === 'drop' && p.has('giant') });
+  const b = launch(m, l, { vel, derail: m.kind === 'train', ang: new THREE.Vector3(rand(-9, 9), rand(-9, 9), rand(-9, 9)).multiplyScalar(m.kind === 'train' ? 0.2 : 1), credit: true });
   if (!b) return 'none';
+  struck(what, m); if (perfect) count('perfect');
+  if (kicked && p.has('giant') && m.kind !== 'train') newMoon(b); // G then K
   const heavy = mass >= 3;
   addHit((m.score ?? 100) * (perfect ? 2 : 1), pos, perfect ? 'PERFECT DEFLECT' : pick(heavy ? HEAVY_WORDS : WORDS), { big: heavy || perfect });
   if (how === 'drop' || heavy) sfx.bigKick(); else sfx.kick();
@@ -331,7 +336,7 @@ function spinHits(p, reach, how) {
       const dx = Math.max(0, Math.abs(p.pos.x - m.x) - m.w / 2), dz = Math.max(0, Math.abs(p.pos.z - l.z) - (m.d ?? 1.6) / 2);
       if (dx * dx + dz * dz > reach * reach || p.pos.y - (m.y ?? 0) > (m.h ?? 1.4) + 1.5) continue;
       p.spinHit?.add(m);
-      if (hitVehicle(m, l, how) === 'train') { p.die('train'); return; }
+      if (hitVehicle(m, l, how) === 'train') { R.trainKick = 1; p.die('train', m, l); return; }
     }
     for (const pr of [...(l.props ?? [])]) {
       if (Math.hypot(pr.x - p.pos.x, l.z - p.pos.z) < reach + pr.hx) {

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { G, rand, pick, clamp, toast } from '../game.js';
-import { glow, burst, sparks, dust, smoke, impactStar, popup, sfx } from '../fx.js';
+import { plastic, glow, burst, sparks, dust, smoke, impactStar, popup, sfx } from '../fx.js';
 import { bake, cloneVariant } from '../bake.js';
 import { MATTE, GLOSS, PAINT, at, size, group, ball, tube, block, slab, pill, cone, hoop, lathe, rod, shell, blob, adSign } from '../kit.js';
 import { groundMat } from '../textures.js';
@@ -14,17 +14,36 @@ const HALF = 5.2, WALL = HALF + 5.4, N = 760, LIMIT = 45, RIVALS = 5;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // ---------- the circuit ----------
-// the lap starts at the first point, heading right
-const CTRL = [[-14, -8], [20, -8], [50, -9], [70, -17], [74, -35], [61, -48], [43, -44], [32, -33], [15, -32], [6, -44], [8, -62], [-6, -76], [-24, -71], [-32, -56], [-46, -48], [-64, -54], [-80, -46], [-83, -27], [-72, -11], [-50, -8]];
-const P = (() => {
-  const curve = new THREE.CatmullRomCurve3(CTRL.map(([x, z]) => V(x, 0, z)), true, 'centripetal'); curve.arcLengthDivisions = 1200;
+// Each lap starts at the first point, heading right past the stand; half the time the whole thing is mirrored.
+// words: [text, how far round, width]. room: the landmark in the middle, [x, z, radius].
+const TRACKS = [
+  { name: 'DUCK POND RING', look: 'park', room: [57.5, -28.5, 9], pts: [[-14, -8], [20, -8], [50, -9], [70, -17], [74, -35], [61, -48], [43, -44], [32, -33], [15, -32], [6, -44], [8, -62], [-6, -76], [-24, -71], [-32, -56], [-46, -48], [-64, -54], [-80, -46], [-83, -27], [-72, -11], [-50, -8]],
+    words: [['HONK HERE', 0.09], ['SLOW-ISH', 0.165], ['DUCK HAIRPIN', 0.265], ['COW ESSES', 0.37], ['PIZZA CORNER', 0.5], ['NO NAPPING', 0.665], ['LAST BEND', 0.8], ['FULL BEANS', 0.94]] },
+  { name: 'CACTUS GRAND PRIX', look: 'desert', pts: [[-14, -8], [25, -8], [58, -9], [80, -20], [86, -42], [72, -59], [51, -58], [34, -47], [16, -44], [1, -54], [-8, -70], [-25, -81], [-45, -77], [-58, -61], [-76, -46], [-83, -27], [-71, -11], [-48, -8]],
+    words: [['HONK HERE', 0.09], ['HOT', 0.17], ['HOTTER', 0.27], ['MIND THE SPIKES', 0.4], ['STILL HOT', 0.55], ['NO WATER', 0.68], ['LAST BEND', 0.83], ['FULL BEANS', 0.94]] },
+  { name: 'SNOWMAN LOOP', look: 'snow', pts: [[-14, -8], [20, -8], [52, -8], [76, -15], [84, -33], [70, -48], [48, -46], [30, -42], [14, -48], [8, -64], [12, -82], [0, -97], [-20, -94], [-30, -78], [-38, -60], [-56, -51], [-77, -45], [-83, -27], [-71, -11], [-46, -8]],
+    words: [['HONK HERE', 0.08], ['BRR', 0.16], ['HAIRPIN-ISH', 0.24], ['YELLOW SNOW', 0.38], ['MORE BENDS', 0.5], ['COLD FEET', 0.64], ['LAST BEND', 0.82], ['FULL BEANS', 0.94]] },
+  { name: 'TEATIME SPEEDWAY', look: 'dusk', pts: [[-14, -8], [30, -8], [68, -11], [90, -32], [84, -60], [58, -74], [30, -66], [12, -50], [-8, -40], [-28, -46], [-38, -64], [-56, -78], [-78, -70], [-88, -48], [-84, -24], [-64, -10], [-40, -8]],
+    words: [['HONK HERE', 0.09], ['FAST BIT', 0.19], ['FASTER BIT', 0.31], ['DINNER', 0.44], ['ELBOWS OUT', 0.56], ['LIGHTS ON', 0.7], ['LAST BEND', 0.84], ['FULL BEANS', 0.94]] },
+];
+const LOOKS = {
+  park: { ground: ['grass', 0xffffff, 0xd6e6c4], plant: () => tree('country'), bush: [0x4a7d3a, 0x5b8a3c, 0x3f6b38], sky: { top: 0x5aa7e8, bot: 0xbfe3f2 } },
+  desert: { ground: ['', 0xcc9850, 0xc28c46], plant: () => cactus(), bush: [0xb98a52, 0xa87844, 0x8f9a4a], sky: { top: 0x4a96d6, bot: 0xf8dfb4 } },
+  snow: { ground: ['', 0xa9b8c9, 0x9dadc0], plant: () => pine(), bush: [0xe8eef5, 0xdce5ee, 0xf4f8fc], sky: { top: 0x7fa6cf, bot: 0xe6eef5 } },
+  dusk: { ground: ['grass', 0xe8c890, 0xd0b080], plant: () => tree('country'), bush: [0x6a6a3a, 0x7a5a3a, 0x5a6038], sky: { top: 0x54468c, bot: 0xf6b48c } },
+};
+function layout(track, flip) {
+  const pts = track.pts.map(([x, z]) => [x, z]), make = k => new THREE.CatmullRomCurve3(pts.map(([x, z]) => V(x * k * flip, 0, (z + 8) * k - 8)), true, 'centripetal');
+  const curve = make(LAP / make(1).getLength()); curve.arcLengthDivisions = 1200; // every circuit is the same length, so the clock is fair
   const at = curve.getSpacedPoints(N).slice(0, N), len = curve.getLength(), step = len / N, x = at.map(p => p.x), z = at.map(p => p.z);
   const tx = [], tz = [], raw = [], k = [];
   for (let i = 0; i < N; i++) { const a = (i + N - 1) % N, b = (i + 1) % N, dx = x[b] - x[a], dz = z[b] - z[a], l = Math.hypot(dx, dz); tx.push(dx / l); tz.push(dz / l); }
   for (let i = 0; i < N; i++) { const b = (i + 1) % N; raw.push((tx[i] * tz[b] - tz[i] * tx[b]) / step); } // positive bends right
   for (let i = 0; i < N; i++) { let s = 0; for (let j = -6; j <= 6; j++) s += raw[(i + j + N) % N]; k.push(s / 13); }
-  return { len, step, x, z, tx, tz, k };
-})();
+  return { track, flip, len, step, x, z, tx, tz, k };
+}
+const LAP = new THREE.CatmullRomCurve3(TRACKS[0].pts.map(([x, z]) => V(x, 0, z)), true, 'centripetal').getLength();
+let P = layout(pick(TRACKS), pick([-1, 1])); // the circuit being raced
 const wrap = i => ((i % N) + N) % N;
 // where a distance along the lap and an offset to the right end up
 function spot(s, lat, out) {
@@ -96,8 +115,7 @@ function ribbon(a, b, lat0, lat1, y, mat, colour) {
   if (colour) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   const m = new THREE.Mesh(g, mat); m.receiveShadow = true; return m;
 }
-const WORDS = ['HONK HERE', 'DUCK HAIRPIN', 'SLOW-ISH', 'FULL BEANS', 'PIZZA CORNER', 'NO NAPPING', 'COW ESSES', 'LAST BEND'];
-function paint() {
+function paint(WORDS) {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 1024; const x = c.getContext('2d');
   x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#f6f1e2';
   WORDS.forEach((w, i) => { let s = 120; do x.font = `${s -= 4}px "Lilita One", sans-serif`; while (x.measureText(w).width > 980); x.fillText(w, 512, 64 + i * 128); });
@@ -131,14 +149,24 @@ function stand(w, crowds) {
   for (const s of [-1, 0, 1]) g.add(at(tube(0.12, 0.12, 6.2, 0x55595f), s * (w / 2 - 0.4), 3.1, -7.4));
   return g;
 }
-let W = null; // built once and kept: the circuit is the same every time
+const cactus = (s = 1) => { const t = cloneVariant('lap cactus', 3, () => { const g = group(at(pill(0.5, 2.6, 0x5c9a4a, MATTE, 12), 0, 1.8, 0)); for (const k of [-1, 1]) { const y = rand(1.4, 2.4); g.add(at(pill(0.3, 0.7, 0x5c9a4a, MATTE, 10), k * 0.75, y, 0, 0, 0, Math.PI / 2), at(pill(0.3, 1, 0x68a854, MATTE, 10), k * 1.25, y + 0.65, 0)); } g.add(at(ball(0.3, 0xe85a8a, MATTE, 10, 8), 0, 3.6, 0)); return g; }); t.scale.setScalar(s * rand(0.9, 1.3)); t.rotation.y = rand(0, 6); return t; };
+const pine = () => { const t = cloneVariant('lap pine', 2, () => { const g = group(at(tube(0.2, 0.28, 1, 0x6a4c36), 0, 0.5, 0)); for (let i = 0; i < 4; i++) g.add(at(cone(1.9 - i * 0.42, 1.7, i % 2 ? 0x3f6b52 : 0x4a7a5c, MATTE, 11), 0, 1.6 + i * 1.05, 0), at(cone(1.35 - i * 0.3, 1.0, 0xf6f9fc, MATTE, 11), 0, 2.02 + i * 1.05, 0)); return g; }); t.scale.setScalar(rand(0.85, 1.25)); return t; };
+const snowman = () => { const w = 0xf4f8fc, g = group(at(ball(3.4, w, MATTE, 26, 18), 0, 2.8, 0), at(ball(2.4, w, MATTE, 24, 16), 0, 7.2, 0), at(ball(1.7, w, MATTE, 22, 16), 0, 10.6, 0), at(cone(0.4, 2.2, 0xff7a1a, MATTE, 12), 2.5, 10.6, 0, 0, 0, -Math.PI / 2), at(tube(1.9, 1.9, 0.25, 0x23262b), 0, 11.9, 0), at(tube(1.25, 1.3, 1.9, 0x23262b), 0, 12.9, 0), at(hoop(1.9, 0.5, 0xd2202a, MATTE, 8, 26), 0, 9.1, 0, Math.PI / 2)); for (const s of [-1, 1]) g.add(at(ball(0.26, 0x15151a, GLOSS), 1.5, 11.1, s * 0.6), rod([0, 7.4, s * 2], [0.4, 9.2, s * 5], 0.16, 0x5a4030)); for (let i = 0; i < 3; i++) g.add(at(ball(0.26, 0x15151a, GLOSS), 2.35 - Math.abs(i - 1) * 0.15, 6.3 + i * 0.95, 0)); return g; };
+const teapot = () => { const c = 0xd8573c, g = group(at(size(ball(4.2, c, GLOSS, 30, 20), 1, 0.82, 1), 0, 3.6, 0), at(size(ball(2.1, 0xf4efe2, GLOSS, 22, 12), 1, 0.4, 1), 0, 6.9, 0), at(ball(0.6, c, GLOSS), 0, 8, 0), at(tube(0.55, 1, 4.4, c, GLOSS, 16), 5, 4.6, 0, 0, 0, -0.8), at(hoop(1.9, 0.45, c, GLOSS, 10, 24), -4.6, 4, 0), at(tube(7, 5.6, 0.5, 0xf4efe2, GLOSS, 36), 0, 0.3, 0)); for (let i = 0; i < 8; i++) { const a = i * 0.785; g.add(at(ball(0.42, 0xf4efe2, GLOSS), Math.cos(a) * 4.1, 3.6, Math.sin(a) * 4.1)); } return g; };
+// the biggest bits of grass that are near enough to the road to be seen
+function gaps(r, n) {
+  const all = []; for (let x = -92; x <= 92; x += 3) for (let z = -100; z <= -14; z += 3) { let d = 1e9; for (let i = 0; i < N; i += 4) d = Math.min(d, Math.hypot(P.x[i] - x, P.z[i] - z)); if (d > WALL + r * 0.75 && d < WALL + r + 9) all.push({ x, z, d, k: d - Math.hypot(x, z + 45) * 0.05 }); }
+  const out = []; for (const p of all.sort((a, b) => b.k - a.k)) if (out.length < n && out.every(o => Math.hypot(o.x - p.x, o.z - p.z) > r * 3)) out.push(p); return out;
+}
+let W = null; const drop = w => w.root.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.isMesh && o.geometry !== MARK) o.geometry.dispose(); });
+const MARK = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 function circuit() {
   if (W) return W;
-  const root = group(), still = group(), crowds = [group(), group()], letters = paint();
+  const T = P.track, look = LOOKS[T.look], root = group(), still = group(), crowds = [group(), group()], letters = paint(T.words.map(w => w[0])), room = gaps(8, 2), big = T.room ? { x: T.room[0] * P.flip, z: T.room[1] } : room[0] ?? { x: 0, z: -70 }, second = T.room ? { x: -11 * P.flip, z: -57 } : room[1];
   // mown stripes
   const strips = [[], []];
   for (let i = 0; i < 30; i++) strips[i % 2].push(i);
-  strips.forEach((list, k) => { const h = group(), mat = groundMat('grass', k ? 0xffffff : 0xd6e6c4); for (const i of list) h.add(at(new THREE.Mesh(new THREE.PlaneGeometry(8, 180).rotateX(-Math.PI / 2), mat), -120 + i * 8, 0, -42)); bake(h); h.children[0].castShadow = false; h.children[0].receiveShadow = true; root.add(h); });
+  strips.forEach((list, k) => { const h = group(), tone = look.ground[k ? 1 : 2], mat = look.ground[0] ? groundMat(look.ground[0], tone) : plastic(tone, { roughness: 0.95 }); for (const i of list) h.add(at(new THREE.Mesh(new THREE.PlaneGeometry(8, 180).rotateX(-Math.PI / 2), mat), -120 + i * 8, -0.12, -42)); bake(h); h.children[0].castShadow = false; h.children[0].receiveShadow = true; root.add(h); });
   // tarmac, lines, kerbs
   root.add(ribbon(0, N, -HALF, HALF, 0.03, groundMat('asphalt', 0xe6e6ee)));
   const paintM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -1 });
@@ -152,31 +180,31 @@ function circuit() {
   const put = (o, s, lat, y = 0, turn = 0) => { const q = spot(s, lat, {}); o.position.set(q.x, y, q.z); o.rotation.y = q.r + turn; return o; };
   still.add(put(sq, 0, 0, 0, Math.PI / 2));
   for (let i = 0; i <= RIVALS; i++) { const g = group(at(block(3, 0.02, 0.16, 0xf6f1e2), 0, 0.055, -2.9), at(block(0.16, 0.02, 1.2, 0xf6f1e2), -1.5, 0.055, -2.3), at(block(0.16, 0.02, 1.2, 0xf6f1e2), 1.5, 0.055, -2.3)); still.add(put(g, gridS(i), gridLat(i))); }
-  [[0, 0.09, 0, 7.5], [2, 0.165, 0, 7.5], [1, 0.265, 0, 8], [6, 0.37, 0, 7.5], [4, 0.5, 0, 8], [5, 0.665, 0, 7.5], [7, 0.8, 0, 7.5], [3, 0.94, 0, 7.5]].forEach(([i, f, lat, w]) => root.add(put(word(i, w, letters), f * P.len, lat, 0.08)));
+  T.words.forEach(([, f], i) => root.add(put(word(i, i % 4 === 2 ? 8 : 7.5, letters), f * P.len, 0, 0.08)));
   // start gantry
   const ga = group(at(tube(0.22, 0.22, 7, 0x55595f), -HALF - 1.4, 3.5, 0), at(tube(0.22, 0.22, 7, 0x55595f), HALF + 1.4, 3.5, 0)); for (let i = 0; i < 14; i++) ga.add(at(block(0.98, 0.7, 0.5, i % 2 ? 0x15161b : 0xf6f1e2), (i - 6.5) * 0.98, 7, 0)); still.add(put(ga, 1.5, 0));
   // tyre walls, wherever they fit
-  const spots = []; for (const s of [-1, 1]) for (let d = 0; d < P.len; d += 1.15) { const q = spot(d, s * (WALL + 0.9), {}); if (clearOf(q.x, q.z, WALL + 0.7) && Math.hypot(q.x - 57.5, q.z + 28.5) > 9.8 && !spots.some(o => Math.hypot(o.x - q.x, o.z - q.z) < 1)) spots.push(q); }
+  const spots = []; for (const s of [-1, 1]) for (let d = 0; d < P.len; d += 1.15) { const q = spot(d, s * (WALL + 0.9), {}); if (clearOf(q.x, q.z, WALL + 0.7) && Math.hypot(q.x - big.x, q.z - big.z) > 9.8 && !spots.some(o => Math.hypot(o.x - q.x, o.z - q.z) < 1)) spots.push(q); }
   const tyres = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.58, 0.58, 1, 12), new THREE.MeshStandardMaterial({ roughness: 0.8 }), spots.length), m = new THREE.Matrix4(), c = new THREE.Color();
   spots.forEach((q, i) => { tyres.setMatrixAt(i, m.makeTranslation(q.x, 0.5, q.z)); tyres.setColorAt(i, c.set([0xb81c26, 0xb81c26, 0xcfcabc, 0xcfcabc][i % 4])); }); tyres.castShadow = tyres.receiveShadow = true; root.add(tyres);
-  // the first bend goes round a duck pond
-  const pond = new THREE.Mesh(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), groundMat('water')); pond.scale.set(8.5, 1, 7.6); pond.position.set(57.5, 0.04, -28.5); pond.receiveShadow = true; root.add(pond);
-  const duck = bake(giantDuck()); duck.position.set(57.5, 0, -28.5); duck.scale.setScalar(0.9); root.add(duck);
-  for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283; still.add(at(blob(rand(0.35, 0.7), 0x9a958a, { detail: 1 }), 57.5 + Math.cos(a) * 8.8, 0.1, -28.5 + Math.sin(a) * 7.9)); }
-  still.add(at(pizza(6.6), -11, 0, -57)); // dinner is in the middle of the far loop
-  for (const s of [[-17, -40], [2, -22], [-2.5, -30]]) still.add(at(blob(1.6, 0x4a7d3a), s[0], 0.6, s[1]));
+  // something enormous in the middle
+  const wet = T.look === 'park', duck = bake({ park: giantDuck, desert: () => { const g = group(cactus(3.4)); g.children[0].rotation.y = 0; return g; }, snow: snowman, dusk: teapot }[T.look]()); duck.position.set(big.x, 0, big.z); duck.scale.setScalar(0.9); root.add(duck);
+  if (wet) { const pond = new THREE.Mesh(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), groundMat('water')); pond.scale.set(8.5, 1, 7.6); pond.position.set(big.x, 0.04, big.z); pond.receiveShadow = true; root.add(pond); }
+  for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283; still.add(at(blob(rand(0.35, 0.7), 0x9a958a, { detail: 1 }), big.x + Math.cos(a) * 8.8, 0.1, big.z + Math.sin(a) * 7.9)); }
+  if (second) still.add(at(pizza(6.6), second.x, 0, second.z)); // and dinner
   // stands along the start straight, with the crowd in the front rows facing the track
   const st = stand(46, crowds); still.add(at(st, 8, 0, 5, 0, Math.PI, 0)); for (const k of crowds) at(k, 8, 0, 5, 0, Math.PI, 0);
   // signs lie back so they read from above
-  [[-36, -23.5, 0], [42, 9, 3], [-32, 9, 5], [92, -30, 12], [-60, -70, 13], [25, -62, 16]].forEach(([x, z, i]) => { const g = group(at(adSign(i, 9, 4.5), 0, 1.5, 0, -1.05), at(slab(9.4, 4.9, 0.2, DARK), 0, 1.38, -0.06, -1.05)); let i0 = 0, d = 1e9; for (let i = 0; i < N; i++) { const q = Math.hypot(P.x[i] - x, P.z[i] - z); if (q < d) { d = q; i0 = i; } } still.add(at(g, x, 0, z, 0, Math.atan2(-P.tx[i0], -P.tz[i0]), 0)); });
-  let n = 0; for (let i = 0; i < 700 && n < 74; i++) { const x = rand(-104, 100), z = rand(-96, 14); if (!clearOf(x, z, WALL + 4) || Math.hypot(x - 57.5, z + 28.5) < 13 || Math.hypot(x + 11, z + 57) < 11 || z > 1) continue; n++; still.add(at(n % 4 ? tree('country') : blob(rand(1, 1.8), pick([0x4a7d3a, 0x5b8a3c, 0x3f6b38])), x, 0, z)); }
-  for (const [x, z] of [[-58, -34], [-63, -30], [-54, -29], [-66, -37], [-49, -34], [-60, -24], [24, -48], [27, -51]]) { const k = cow(); k.position.set(x, 0, z); k.rotation.y = rand(0, 6); k.scale.multiplyScalar(1.5); still.add(k); }
+  const boards = [[42, 9, 3], [-32, 9, 5]]; for (const [n, f] of [[0, 0.22], [12, 0.38], [13, 0.56], [16, 0.72]]) for (const side of [-1, 1]) { const q = spot(f * P.len, side * (WALL + 6), {}); if (clearOf(q.x, q.z, WALL + 4.5) && Math.hypot(q.x - big.x, q.z - big.z) > 14 && (!second || Math.hypot(q.x - second.x, q.z - second.z) > 12)) { boards.push([q.x, q.z, n]); break; } }
+  boards.forEach(([x, z, i]) => { const g = group(at(adSign(i, 9, 4.5), 0, 1.5, 0, -1.05), at(slab(9.4, 4.9, 0.2, DARK), 0, 1.38, -0.06, -1.05)); let i0 = 0, d = 1e9; for (let i = 0; i < N; i++) { const q = Math.hypot(P.x[i] - x, P.z[i] - z); if (q < d) { d = q; i0 = i; } } still.add(at(g, x, 0, z, 0, Math.atan2(-P.tx[i0], -P.tz[i0]), 0)); });
+  let n = 0; for (let i = 0; i < 700 && n < 74; i++) { const x = rand(-104, 100), z = rand(-96, 14); if (!clearOf(x, z, WALL + 4) || Math.hypot(x - big.x, z - big.z) < 13 || (second && Math.hypot(x - second.x, z - second.z) < 11) || boards.some(b => Math.hypot(x - b[0], z - b[1]) < 7) || z > 1) continue; n++; still.add(at(n % 4 ? look.plant() : blob(rand(1, 1.8), pick(look.bush)), x, 0, z)); }
+  let herd = 0; for (let i = 0; i < 300 && herd < 8; i++) { const x = rand(-90, 90), z = rand(-90, -14); if (!clearOf(x, z, WALL + 2) || Math.hypot(x - big.x, z - big.z) < 12 || (second && Math.hypot(x - second.x, z - second.z) < 9)) continue; herd++; const k = cow(); k.position.set(x, 0, z); k.rotation.y = rand(0, 6); k.scale.multiplyScalar(1.5); still.add(k); }
   bake(still); for (const o of still.children) if (o.isMesh) o.receiveShadow = true;
   root.add(still); for (const k of crowds) { bake(k); root.add(k); }
   // start lights
   const lamps = [0, 1, 2].map(i => { const l = new THREE.Mesh(new THREE.SphereGeometry(0.5, 14, 10), new THREE.MeshBasicMaterial({ color: 0x3a1010 })); root.add(put(l, 1.0, (i - 1) * 1.7, 7.6)); return l; });
   // rubber on the road, one buffer that goes round and round
-  const marks = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x101014, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }), 1500);
+  const marks = new THREE.InstancedMesh(MARK, new THREE.MeshBasicMaterial({ color: 0x101014, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }), 1500);
   marks.frustumCulled = false; marks.renderOrder = 1; root.add(marks);
   // things to run over
   const bits = { cone: new THREE.InstancedMesh(bake(group(at(cone(0.34, 0.95, 0xff7a1a, MATTE, 14), 0, 0.5, 0), at(tube(0.2, 0.25, 0.2, 0xf6f1e2, MATTE, 14), 0, 0.5, 0), at(slab(0.8, 0.08, 0.8, 0xff7a1a), 0, 0.04, 0))).children[0].geometry, MATTE, 16), bale: new THREE.InstancedMesh(bake(group(at(slab(1.7, 0.95, 1, 0xdcb25a, MATTE, 0.08), 0, 0.48, 0), at(block(0.1, 0.98, 1.04, 0xb23a2a), -0.45, 0.48, 0), at(block(0.1, 0.98, 1.04, 0xb23a2a), 0.45, 0.48, 0))).children[0].geometry, MATTE, 14) };
@@ -189,7 +217,10 @@ const gridS = i => -4 - i * 5.2, gridLat = i => i % 2 ? 2.3 : -2.3;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = V(), _p = V(), _e = new THREE.Euler(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const PLACE = ['1st', '2nd', '3rd', '4th', '5th', '6th'], PAY = [[2500, 10], [1800, 7], [1300, 5], [900, 3], [700, 2], [500, 1]];
 
+let raced = false;
 function create(ctx) {
+  if (raced) { const old = W; P = layout(pick(TRACKS.filter(t => t !== P.track)), pick([-1, 1])); W = null; if (old) drop(old); } raced = true; Object.assign(SKY, LOOKS[P.track.look].sky); // a different circuit every time
+  document.getElementById('miniTitle').textContent = P.track.name;
   const { root, base, player, held, hud, bar } = ctx, w = circuit(), home = player.pos.clone();
   root.add(w.root); panel('left:auto;right:20px;transform:none'); G.scene.fog.color.set(SKY.bot);
   let mark = 0; for (let i = 0; i < w.marks.count; i++) w.marks.setMatrixAt(i, ZERO); w.marks.instanceMatrix.needsUpdate = true;
@@ -228,7 +259,7 @@ function create(ctx) {
   };
 
   let phase = 'grid', t = 0, race = 0, lit = 0, boost = 1, boosting = false, bumps = 0, place = RIVALS + 1, end = 0, slide = 0, noise = 0, camR = me.r, grassy = false, wrong = 0, bobV = 0, turned = 0, bob = 0, lean = 0;
-  const game = { done: null, update, dispose, debug: { rig, gap, me, rivals, P, spot, get phase() { return phase; }, get race() { return race; }, get place() { return place; }, get boost() { return boost; } } };
+  const game = { done: null, update, dispose, debug: { rig, gap, me, rivals, get P() { return P; }, spot, get phase() { return phase; }, get race() { return race; }, get place() { return place; }, get boost() { return boost; } } };
 
   function bump(c, dx, dz, d) {
     // push apart, trade speed, and send the lighter argument spinning

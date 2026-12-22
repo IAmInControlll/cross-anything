@@ -1,0 +1,33 @@
+/* life events: calls, letters and what to press about them (js/lifeevents.js) */
+#life{position:fixed;inset:0;z-index:19;pointer-events:none}
+.title #life,.mission #life,.gesture #life,.working #life{visibility:hidden}
+#lifeHint{position:absolute;left:50%;top:22px;translate:-50% 0;text-align:center;width:max-content;max-width:min(620px,52vw)}
+#lifeHint .keyhint{justify-content:center;font-size:clamp(24px,1.9vw,38px)}
+#lifeHint p{margin:6px 0 0;font:400 clamp(18px,1.4vw,27px)/1.2 'Lilita One',system-ui;color:var(--cream);paint-order:stroke fill;-webkit-text-stroke:5px var(--ink);stroke-linejoin:round}
+#lifeSheet{position:absolute;left:73%;top:50%;transform-origin:center}
+/* a phone, held far too close to your face. The longer it rings the closer it gets */
+#lifeSheet.mum{--in:0;--p:min(1.5px,calc(100vh/760));translate:-50% -50%;scale:calc(.9 + var(--in)*.32)}
+.mum .phone{width:calc(360*var(--p));height:calc(690*var(--p));padding:calc(13*var(--p));border-radius:calc(54*var(--p));background:linear-gradient(100deg,#4a4f58,#1b1e24 8%,#14161b 92%,#3b4048);box-shadow:0 0 0 2px #0b0c0f,0 30px 60px #0009;rotate:3deg;animation:phoneIn .35s cubic-bezier(.2,1.2,.4,1),phoneBuzz .1s .4s infinite alternate}
+.mum .scr{height:100%;border-radius:calc(42*var(--p));background:#a5574f;color:#fff6dc;text-align:center;overflow:hidden;padding-top:calc(44*var(--p));box-sizing:border-box}
+.mum small{font:600 calc(20*var(--p)) system-ui}.mum h2{margin:0;font:400 calc(68*var(--p))/1.05 'Lilita One'}
+.mum .who{width:calc(224*var(--p));height:calc(224*var(--p));margin:calc(14*var(--p)) auto;border-radius:50%;overflow:hidden;box-shadow:0 0 0 calc(7*var(--p)) #fff6dc}.mum .who img{width:100%;height:100%;object-fit:cover;display:block}
+.mum p{margin:0;font:600 calc(23*var(--p)) system-ui}
+.mum .btns{display:flex;justify-content:space-between;padding:0 calc(44*var(--p));margin-top:calc(30*var(--p))}.mum .btns span{width:calc(82*var(--p));height:calc(82*var(--p));border-radius:50%;display:grid;place-items:center;background:#c8241f}.mum .btns .yes{background:#3f9a3a;animation:phoneTap .5s infinite alternate}
+.mum .btns i{width:55%;height:20%;border-radius:40% 40% 12% 12%/90% 90% 12% 12%;background:linear-gradient(90deg,#fff6dc 100%,#0000);box-shadow:inset 0 calc(-7*var(--p)) 0 0 #fff6dc;position:relative}.mum .btns i:before,.mum .btns i:after{content:'';position:absolute;top:35%;width:32%;height:150%;border-radius:calc(4*var(--p));background:#fff6dc}.mum .btns i:before{left:-4%}.mum .btns i:after{right:-4%}.mum .btns .yes i{rotate:-135deg}
+.mum .keyhint{justify-content:space-between;padding:calc(10*var(--p)) calc(28*var(--p));font-size:calc(27*var(--p))}
+@keyframes phoneIn{from{transform:translateY(90vh) rotate(20deg)}}@keyframes phoneBuzz{from{transform:translateX(-2px) rotate(-.6deg)}to{transform:translateX(2px) rotate(.6deg)}}@keyframes phoneTap{to{transform:scale(1.13)}}
+/* the rent */
+#lifeSheet.rent{--p:min(1.5px,calc(100vh/720));translate:-50% -50%}
+.letter{position:relative;width:calc(430*var(--p));box-sizing:border-box;padding:calc(30*var(--p)) calc(38*var(--p)) calc(26*var(--p));background:#f3ecd9;color:#26231d;font:calc(22*var(--p))/1.35 Georgia,serif;rotate:2deg;box-shadow:0 26px 60px #000a,inset 0 0 70px #c9b98a55;animation:phoneIn .35s cubic-bezier(.2,1.1,.4,1)}
+.letter small{font-style:italic;font-size:calc(17*var(--p))}.letter h2{margin:calc(4*var(--p)) 0 calc(12*var(--p));font:400 calc(74*var(--p))/1 'Lilita One';border-bottom:3px double #26231d;padding-bottom:calc(8*var(--p))}.letter p{margin:0 0 calc(11*var(--p))}.letter .sum{margin-bottom:0}.letter .sum+p:not(.sum){margin-top:calc(12*var(--p))}.letter .sig{font:400 calc(31*var(--p)) 'Gochi Hand',cursive;color:#27418f;margin-top:calc(16*var(--p))}
+.letter .due{position:absolute;right:calc(26*var(--p));top:calc(30*var(--p));rotate:-13deg;border:calc(5*var(--p)) solid #c8201c;color:#c8201c;border-radius:8px;padding:0 calc(14*var(--p));font:400 calc(50*var(--p))/1.25 'Lilita One';text-transform:uppercase}
+.letter .keyhint{justify-content:space-between;margin-top:calc(18*var(--p));font-size:calc(31*var(--p))}
+/* your phone, dying */
+#flatPhone{position:absolute;inset:0;z-index:3;display:none;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:#06080a;color:#8b8f94;border-radius:18px}#flatPhone svg{width:56px}#flatPhone .juice{fill:#d2202a}#flatPhone b{font:400 26px 'Lilita One';color:#fff6dc}
+.lowPhone #map .screen>:not(#flatPhone){filter:brightness(.36) saturate(.5)}.lowPhone #flatPhone{display:flex;background:none;color:#fff6dc}.lowPhone #flatPhone b{color:#ff5a3c}.lowPhone #flatPhone{animation:lowBlink .65s steps(2,jump-none) infinite}@keyframes lowBlink{from{opacity:1}to{opacity:.35}}
+.deadPhone #flatPhone{display:flex}.deadPhone #map{animation:none!important}.deadPhone #push{opacity:0!important}
+.charging #map .screen>:not(#flatPhone){filter:brightness(.5)}.charging #flatPhone{display:flex;background:none;color:#fff6dc}.charging #flatPhone .juice{fill:var(--green)}
+#push img{border-radius:9px;object-fit:cover}
+@media (prefers-reduced-motion:reduce){.mum .phone,.mum .btns .yes,.letter,.lowPhone #flatPhone{animation:none}}
+/* who that is */
+#lifeTag{position:absolute;left:0;top:0;padding:4px 12px 5px;border-radius:9px;background:#f7f3e8;color:#23282a;font:400 18px/1.2 'Lilita One',system-ui;white-space:nowrap;box-shadow:0 3px 0 #17201a}#lifeTag:after{content:'';position:absolute;left:50%;top:100%;margin-left:-7px;border:7px solid #0000;border-top-color:#17201a;border-bottom:0}

@@ -11,6 +11,9 @@ import { measure, cadence, sprint } from './run.js';
 import { rideAnimate, refitRide, crashRide, rewindRide } from './rides.js';
 import { railAhead } from './park.js';
 import { launch } from './physics.js';
+import { DEATHS as WED_DEATHS } from './wedding.js';
+import { count, visit } from './record.js';
+import { pushStatue } from './combos.js';
 
 // Running styles, on keys 1-8.
 export const STYLES = [
@@ -24,8 +27,8 @@ export const STYLES = [
   { name: 'gallop', speed: 9, lean: 1.1, gallop: true },
 ];
 
-const SINKS = new Set(['water', 'lava', 'sauce']); // deaths where you go under
-const GROUND_DUST = { cheese: 0xf6d58a, grass: 0xb9b48a, concrete: 0xcfccc4, rock: 0x7a6a62, moon: 0xb8b8c8, skate: 0xd8d2c4 };
+const SINKS = new Set(['water', 'lava', 'sauce', 'drain']); // deaths where you go under
+const GROUND_DUST = { cheese: 0xf6d58a, grass: 0xb9b48a, concrete: 0xcfccc4, rock: 0x7a6a62, moon: 0xb8b8c8, skate: 0xd8d2c4, carpet: 0xf3dcd8, playfield: 0xb9c6cc, officecarpet: 0x9aaeb2, lino: 0xe8e6da };
 
 const DEATHS = {
   car: ['SPLAT', 'ROADKILL', 'BONK', 'YOU GOT HONKED'],
@@ -38,6 +41,9 @@ const DEATHS = {
   cutter: ['SLICED', 'EIGHT PIECES PLEASE', 'THIN CRUST'],
   asteroid: ['LOST IN SPACE', 'BONK (IN SPACE)'],
   skater: ['WIPEOUT', 'BAILED', 'PAVEMENT TESTED'], scooter: ['SCOOTED', 'SHIN FIRST'], board: ['BAILED', 'TWO LEFT FEET'], sweeper: ['SWEPT UP', 'SPOTLESS'],
+  ...WED_DEATHS,
+  chair: ['LET GO', 'RESTRUCTURED', 'OUT OF OFFICE'], copier: ['COPIED', 'PAPER JAM', 'DOUBLE SIDED'], mail: ['RETURN TO SENDER', 'SIGNED FOR'], cooler: ['WATERED DOWN', 'HYDRATED'], meeting: ['MINUTED', 'THIS COULD HAVE BEEN AN EMAIL'],
+  trolley: ['TROLLEYED', 'CLEAN UP ON LANE 4'], stack: ['PLEASE RETURN YOUR TROLLEY', 'STACKED'], pallet: ['DELIVERED', 'THIS WAY UP'], scrubber: ['MOPPED UP', 'SQUEAKY CLEAN'], scan: ['SOLD', 'NO REFUNDS', 'CHECKED OUT'],
 };
 
 const TRICKS = { // half turns, board flips, and what to shout
@@ -79,7 +85,7 @@ export class Player {
   setSpecies(name) {
     const old = this.rig;
     if (old) { G.scene.remove(old.root); if (old.pet) G.scene.remove(old.pet); }
-    this.species = name;
+    this.species = name; visit('forms', name);
     this.rig = makeCharacter(name);
     G.scene.add(this.rig.root);
     if (this.rig.pet) { this.rig.pet.position.copy(this.pos).add(new THREE.Vector3(1, 0, 1)); G.scene.add(this.rig.pet); }
@@ -92,7 +98,7 @@ export class Player {
   }
 
   has(b) { return (this.buffs.get(b) ?? 0) > 0; }
-  get invincible() { return this.slide || this.has('ghost') || this.has('invisible') || this.has('giant') || this.has('tornado') || this.has('fury') || this.has('ball') || this.grace > 0 || this.iframes > 0 || !!this.dive; }
+  get invincible() { return this.slide || this.wed || this.has('ghost') || this.has('invisible') || this.has('giant') || this.has('tornado') || this.has('fury') || this.has('ball') || this.grace > 0 || this.iframes > 0 || !!this.dive; }
   get skating() { return this.vehicle?.kind === 'skateboard'; }
   get flying() { return this.has('jetpack') || this.has('balloon') || this.has('yeet'); }
   get scale() { return this.has('giant') ? 4 : 1; }
@@ -119,6 +125,7 @@ export class Player {
     this.stamina = clamp(this.stamina + (sprinting ? -0.45 : 0.25) * dt, 0, 1);
     let speed = st.speed * (sprinting ? 1.6 : 1);
     if (this.slide) speed = 8.5;
+    if (this.wed) speed *= 1.35; // newlyweds in a hurry
     if (this.vehicle) speed *= this.vehicle.speed;
     if (theme.bike && !this.vehicle) speed *= 1.5;
     if (this.has('fart')) speed *= 2.2;
@@ -128,6 +135,7 @@ export class Player {
     if (this.has('fury')) speed *= 1.5;
     if (this.wobT > 0) { this.wobT -= dt; speed *= 0.6; }
     if (this.hill) speed *= 1 + this.hill;
+    speed *= this.drag ?? 1; // life events hold you back
     const target = new THREE.Vector3(ix, 0, iz);
     if (target.lengthSq() > 1) target.normalize();
     target.multiplyScalar(speed);
@@ -185,10 +193,11 @@ export class Player {
         if (Math.abs(this.pos.z - lane.z) > ((m.d ?? 1.6) / 2 + 0.3) * this.scale) continue;
         if (Math.abs(m.x - this.pos.x) < m.w / 2 + 0.3 * this.scale && this.pos.y - (m.y ?? 0) < m.h * (m.mesh.scale.y || 1) * (this.onGround ? 1 : 0.8)) { // jumping is forgiving
           if (this.has('ball') && !this.has('fury') && !this.has('giant')) { this.pinball(m, lane); continue; }
-          if (m.kind === 'train') { if (this.has('fury')) { hitVehicle(m, lane, 'fury'); continue; } if (this.iframes > 0 || this.has('ghost')) continue; return this.die('train'); }
+          if (m.kind === 'train') { if (this.has('fury')) { hitVehicle(m, lane, 'fury'); continue; } if (this.iframes > 0 || this.has('ghost')) continue; return this.die('train', m, lane); }
           // one kick is one hit, however long the car stays inside it
           if (this.spinT > 0 || this.has('tornado')) { if (!this.spinHit?.has(m)) { (this.spinHit ??= new Set()).add(m); hitVehicle(m, lane, this.spinT > 0 ? 'spin' : 'tornado'); } continue; }
-          if (this.slide || this.has('giant') || this.has('fury')) { hitVehicle(m, lane, this.has('giant') ? 'giant' : 'fury'); continue; }
+          if (this.slide || this.wed || this.has('giant') || this.has('fury')) { hitVehicle(m, lane, this.has('giant') ? 'giant' : 'fury'); continue; }
+          if (m.statue) { pushStatue(this, m, lane, dt); continue; }
           if (this.invincible || this.has('tiny')) continue;
           if (m.trip && !(this.wobT > 0 && this.wobT < 0.85)) { if (this.wobT <= 0) this.stumble(m, lane); continue; } // a loose board: a wobble the first time, a bail if you hit another
           if (m.v < 1 && lane.kind !== 'asteroid') { // a stopped car is an obstacle, not a killer
@@ -196,7 +205,7 @@ export class Player {
             if (oz < ox) this.pos.z += oz * (Math.sign(this.pos.z - lane.z) || 1); else this.pos.x += ox * (Math.sign(this.pos.x - m.x) || 1);
             continue;
           }
-          return this.die(m.kind);
+          return this.die(m.kind, m, lane);
         }
       }
       // a car nearly had you: remember it, and pay out if you get clear
@@ -212,7 +221,7 @@ export class Player {
     if (this.close) {
       const { m, lane: l } = this.close;
       this.close.t -= dt;
-      if (Math.abs(this.pos.z - l.z) > 0.95 || this.pos.y - (m.y ?? 0) > m.h) { if (l.movers.includes(m)) { m.missed = true; sfx.close(); addHit(25, this.pos.clone(), 'CLOSE CALL'); } this.close = null; }
+      if (Math.abs(this.pos.z - l.z) > 0.95 || this.pos.y - (m.y ?? 0) > m.h) { if (l.movers.includes(m)) { m.missed = true; count('close'); sfx.close(); addHit(25, this.pos.clone(), 'CLOSE CALL'); } this.close = null; }
       else if (this.close.t <= 0) this.close = null;
     }
 
@@ -300,7 +309,7 @@ export class Player {
   blocked(x, z) {
     if (this.has('ghost') || this.has('giant') || this.flying) return false;
     const lane = G.world.lane(laneOf(z));
-    if (lane && this.has('fury')) { plough(lane, x); return false; }
+    if (lane && (this.has('fury') || this.wed)) { plough(lane, x); return false; }
     // in the air you clear anything that isn't tall. If you come down inside something you can walk out of it.
     const air = this.pos.y - this.floor > 0.25, here = laneOf(this.pos.z) === laneOf(z);
     return !!lane?.obstacles.some(o => Math.abs(o.x - x) < o.r + 0.3 && !(air && heightOf(o) < 2.3) && !(here && Math.abs(o.x - this.pos.x) < o.r + 0.29));
@@ -310,7 +319,7 @@ export class Player {
     if (this.riding) return rideJump(this);
     if (this.dead || this.flying) return;
     if (!this.onGround && (this.air > 0.1 || this.vy > 0) && !(this.lipT > 0)) { this.jumpWish = 0.13; return; } // pressed a touch early: jump on landing
-    this.jumpWish = 0; this.air = 1; this.squashV = 5;
+    this.jumpWish = 0; this.air = 1; this.squashV = 5; count('jumps');
     const kick = this.lipT > 0 ? this.vy : Math.max(0, this.rise) * 0.7; this.lipT = 0; this.rise = 0; this.grind = null; // off a ramp you go up with it
     if (!G.world.lane(laneOf(this.pos.z))?.water) dust(this.pos, 5, GROUND_DUST[G.world.theme(laneOf(this.pos.z)).tex], 1.8, 0.18);
     this.vy = this.species === 'frog' ? 11 : 9;
@@ -459,10 +468,10 @@ export class Player {
   }
 
   // ---------------- death ----------------
-  die(cause) {
+  die(cause, by, lane) { // by: what hit you, if something did
     if (this.dead || this.rewinding) return;
     if (this.lives > 0) { // nine lives: this one didn't count
-      this.lives = 0; this.riding = this.dive = this.tongue = null; this.spinT = 0;
+      count('spare'); this.lives = 0; this.riding = this.dive = this.tongue = null; this.spinT = 0;
       this.grace = 2.5; this.iframes = 2.5; this.vy = 13; this.pos.y = Math.max(this.pos.y, 0.5); this.onGround = false;
       if (cause === 'roller') pushRollerBack(16);
       sfx.parry(); sfx.ding(); shockwave(this.pos, 7, 0xff9ac0); G.camShake = 0.6; toast('EIGHT LEFT'); return;
@@ -476,13 +485,14 @@ export class Player {
     const titles = cause === 'roller' ? chaserInfo().ends : DEATHS[cause] ?? DEATHS.car;
     document.getElementById('deadTitle').textContent = titles[Math.floor(Math.random() * titles.length)];
     if (cause === 'water' || cause === 'sauce') { sfx.splash(); burst(this.pos.clone().setY(0), { color: cause === 'sauce' ? 0xc83a20 : 0x9fe8ff, count: 30, speed: 3, up: 6 }); }
+    else if (cause === 'drain') sfx.drain();
     else if (cause === 'lava') { sfx.splat(); burst(this.pos.clone(), { color: 0xff5a00, count: 30, glowy: true }); }
     else if (cause === 'roller') {
       G.camShake = 0.8;
       if (chaser() === 'taxes') { sfx.audit(); sfx.stamp(); } else sfx.death();
     }
     else { sfx.splat(); sfx.honk(); burst(this.pos.clone().setY(0.8), { color: 0xffffff, count: 14, speed: 4 }); }
-    G.onDeath?.();
+    G.onDeath?.(cause, by, lane);
   }
 
   updateDeath(dt) {

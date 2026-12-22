@@ -10,6 +10,9 @@ import { handOfGod } from './hand.js';
 import { numberKeys, numberPowers } from './numbers.js';
 import { addHit, kickPress, tongue, hitVehicle } from './combat.js';
 import { LIFT, mountRide, leaveRide, updateLoose } from './rides.js';
+import { count, tally, used } from './record.js';
+import { comboKey, combo, cowDuck, anvilTornado } from './combos.js';
+import { funeralFor, endFuneral } from './funeral.js';
 
 // Things that live for a while after a key press: fireballs, flying cars, cows, clones...
 const ents = [];
@@ -94,6 +97,7 @@ function setInvisible(rig, on) {
 // ---------- the A-Z map ----------
 export const ACTIONS = {
   a: { name: 'Anvil', desc: 'drops an anvil on the nearest car. It keeps driving, flat.', run() {
+    if (P().has('tornado')) return anvilTornado(); // hold K, then A
     const t = nearestMover(25);
     if (!t) { toast('NO TARGET. ANVIL SAD.'); return false; }
     const anvil = new THREE.Group(), iron = plastic(0x3a3f48, { metalness: 0.8 });
@@ -118,7 +122,7 @@ export const ACTIONS = {
   b: { name: 'Bike(ish)', desc: 'a random ride: bicycle, unicycle, shopping cart, skateboard or rocket office chair. Again to get off.', run() {
     if (P().vehicle && !P().vehicle.fromTheme) { unequipVehicle(); toast('ON FOOT'); return; }
     const kind = pick(Object.keys(LIFT));
-    equipVehicle(kind, Infinity);
+    equipVehicle(kind, Infinity); tally('rode', kind);
     sfx.ding(); toast(kind.toUpperCase());
   } },
 
@@ -129,7 +133,7 @@ export const ACTIONS = {
     }
     sfx.ding(); toast('CLONE ARMY');
     for (let k = 0; k < 5; k++) {
-      const rig = makeCharacter(P().species);
+      const rig = makeCharacter(P().species); count('clones');
       rig.root.scale.setScalar(0.8);
       const pos = P().pos.clone().add(new THREE.Vector3(rand(-1, 1), 0, rand(-0.5, 0.5)));
       const dir = new THREE.Vector3(rand(-1, 1), 0, rand(-1.4, -0.2)).normalize();
@@ -150,12 +154,13 @@ export const ACTIONS = {
         const hit = lane?.lethal && Math.abs(pos.z - lane.z) < 0.8 && lane.movers.some(m => Math.abs(m.x - pos.x) < m.w / 2 + 0.3);
         const drown = lane?.water && !lane.movers.some(m => Math.abs(m.x - pos.x) < m.w / 2);
         if (rig.gone) { G.scene.remove(rig.root); return false; }
+        if (rig.mourning) return false; // the funeral has them now
         if (Math.abs(pos.z - P().pos.z) > 60) dir.z *= -1; // stay roughly near you
         if (hit || drown || life <= 0) {
           G.scene.remove(rig.root);
           clones.splice(clones.indexOf(rig), 1);
           if (hit || drown) {
-            sfxAt(pos).splat();
+            sfxAt(pos).splat(); count('lost'); funeralFor(pos, clones);
             const stone = new THREE.Group();
             stone.add(at(new THREE.Mesh(new THREE.CapsuleGeometry(0.25, 0.3, 4, 10), plastic(0x9a9aa8)), 0, 0.4, 0));
             stone.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.3, 0.06), plastic(0x444444)), 0, 0.5, -0.24));
@@ -262,9 +267,10 @@ export const ACTIONS = {
   } },
 
   m: { name: 'Moo-teor shower', desc: 'flaming cows fall from the sky.', run() {
-    toast('MOO-TEOR SHOWER'); sfx.moo();
+    const ducks = G.duckMode, cry = ducks ? 'quack' : 'moo'; // Q then M
+    if (ducks) combo('cowduck'); else toast('MOO-TEOR SHOWER'); sfx[cry]();
     for (let k = 0; k < 8; k++) {
-      const c = cow();
+      const c = ducks ? cowDuck() : cow();
       const target = new THREE.Vector3(P().pos.x + rand(-10, 10), 0, P().pos.z - rand(4, 22));
       if (Math.abs(target.x - P().pos.x) < 2) target.x += 4;
       const low = target.y = groundAt(target.x, target.z);
@@ -280,7 +286,7 @@ export const ACTIONS = {
           burst(pos.clone().setY(pos.y + 1), { color: pick([0xff6a00, 0xffc020]), count: 1, glowy: true, size: 0.3, gravity: 3, up: 2, speed: 1, life: 0.5 });
           if (pos.y <= 0.05 + low) {
             landed = 0.01; c.position.y = low; c.rotation.set(0, rand(0, 6), 0);
-            sfxAt(target).boom(); G.camShake = Math.max(G.camShake, 0.5 * loudness(target)); setTimeout(() => sfxAt(target).moo(), 400);
+            sfxAt(target).boom(); G.camShake = Math.max(G.camShake, 0.5 * loudness(target)); setTimeout(() => sfxAt(target)[cry](), 400); c.userData.creature = ducks ? 'cow-duck' : 'cow';
             burst(target.clone().setY(0.3), { color: 0x8a6a4a, count: 20 });
             const crater = new THREE.Mesh(new THREE.CircleGeometry(1.4, 16), new THREE.MeshBasicMaterial({ color: 0x2a1a10 }));
             crater.rotation.x = -Math.PI / 2; crater.position.copy(target).setY(0.03 + low);
@@ -289,7 +295,8 @@ export const ACTIONS = {
           }
         } else {
           landed += dt;
-          c.rotation.y += dt * 3; // dazed
+          if (ducks) { c.position.x -= Math.cos(c.rotation.y) * dt * -1.6; c.position.z -= Math.sin(c.rotation.y) * dt * 1.6; c.rotation.y += dt * 0.7; c.rotation.x = Math.sin(landed * 11) * 0.16; c.position.y = low + Math.abs(Math.sin(landed * 11)) * 0.12; } // waddles off
+          else c.rotation.y += dt * 3; // dazed
           if (landed > 4) { G.scene.remove(c); return false; }
         }
         return true;
@@ -313,7 +320,7 @@ export const ACTIONS = {
   p: { name: 'Propulsion', desc: 'a fart boost. Nearby drivers gag.', run() {
     const p = P();
     if (p.has('jetpack')) { // J+P combo
-      toast('DOUBLE FUEL'); sfx.fart(); sfx.boom();
+      combo('fuel'); sfx.fart(); sfx.boom();
       buff('yeet', 1.4); p.yeetY = 12; p.vel.z = -24; return;
     }
     buff('fart', 2); sfx.fart(); toast('PFFFT');
@@ -373,7 +380,7 @@ export const ACTIONS = {
         }
         ballOn = false; return false;
       }
-      for (const { m, l } of moversNear(pos, 1)) strike(m, () => { if (hitVehicle(m, l, 'tornado') === 'train') { sfx.bigKick(); spin = 1; } });
+      for (const { m, l } of moversNear(pos, 1)) strike(m, () => { if (hitVehicle(m, l, 'tornado', 'ball') === 'train') { sfx.bigKick(); spin = 1; } });
       for (const l of G.world.lanes.values()) if (Math.abs(l.z - pos.z) < 1.6) for (const pr of [...l.props]) if (Math.abs(pr.x - pos.x) < 1.2) breakProp(pr, l, new THREE.Vector3(-Math.sin(a) * 15, 8, Math.cos(a) * 15), true);
       return true;
     } });
@@ -402,7 +409,7 @@ export const ACTIONS = {
     const beak = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.12, 6), plastic(0x333333)); beak.rotation.x = -Math.PI / 2; head.add(at(beak, 0, 0, -0.18));
     for (const x of [-0.1, 0.1]) pg.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.2), plastic(0xe08a9a)), x, 0.08, 0));
     const pos = P().pos.clone().add(new THREE.Vector3(-8, 0, -3));
-    pg.rotation.y = -Math.PI / 2;
+    pg.rotation.y = -Math.PI / 2; pg.userData.creature = 'pigeon';
     G.scene.add(pg);
     let t = 0;
     add({ update(dt) {
@@ -550,9 +557,11 @@ export function runAction(key) {
   const a = ACTIONS[key];
   if (!a) return;
   if (P().dead && key !== 'r') return;
-  const w = POWERS[key];
+  const w = POWERS[key], wasOn = w?.on?.();
   if (w && !w.on?.() && recharge[key] && !P().dead) return toast(`READY IN ${Math.ceil(recharge[key])}`);
   if (a.run() === false) return; // it didn't happen, so it costs nothing
+  if (!wasOn && key !== 'r') used(key);
+  comboKey(key, !wasOn);
   if (w?.wait) recharge[key] = w.wait;
   else if (w?.on()) left[key] = w.secs ?? Infinity;
 }
@@ -578,9 +587,12 @@ export function updateActions(dt) {
   if (rig.head.scale.x > 1.05 && !p.has('balloon')) rig.head.scale.lerp(new THREE.Vector3(1, 1, 1), 0.15);
 }
 
+export const livingClones = () => clones, operaPlaying = () => operaOn;
+export const addEnt = add; // anything with an update(dt) that lasts a while
 export function clearActions() {
   for (const o of [left, recharge]) for (const k in o) delete o[k];
   for (const e of ents) if (e.obj) G.scene.remove(e.obj);
+  for (const c of clones) G.scene.remove(c.root); endFuneral();
   G.sixth = 0; ents.length = 0; clones.length = 0; laserOn = false; operaOn = false; ballOn = false;
 }
 

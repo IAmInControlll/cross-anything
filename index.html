@@ -6,8 +6,9 @@
 <title>Life</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M13.5 24h5q-.3 5-2.5 8-2.200-3-2.500-8z' fill='%2317130f'/%3E%3Cellipse cx='16' cy='17' rx='13.500' ry='8.500' fill='%238ccb2e'/%3E%3Cpath d='M10.500 6a5.500 5 0 0 1 11 0z' fill='%2317130f'/%3E%3Cpath d='M9.500 5.600h13v1.700h-13z' fill='%23c8262c'/%3E%3Ccircle cx='16' cy='1.300' r='1.300' fill='%23c8262c'/%3E%3Ccircle cx='8.500' cy='10' r='5.300' fill='%23ffb81c'/%3E%3Ccircle cx='23.500' cy='10' r='5.300' fill='%23ffb81c'/%3E%3Cellipse cx='8.500' cy='10' rx='3.600' ry='1.900'/%3E%3Cellipse cx='23.500' cy='10' rx='3.600' ry='1.900'/%3E%3Cpath d='M16 19.500C11 17.500 5.500 20 5 30c1.500-5.500 5-7.500 11-7.800 6 .3 9.500 2.300 11 7.800C26.500 20 21 17.500 16 19.500z' fill='%2317130f'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Gochi+Hand&family=Lilita+One&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Gochi+Hand&family=Lilita+One&family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&family=Playfair+Display:wght@900&family=UnifrakturCook:wght@700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="lifeevents.css">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -55,6 +56,8 @@
   <h2>Every key does something</h2>
   <div id="legendList"></div>
   <div id="capInfo"><span>Press any key, or point at one, to see what it does.</span></div>
+  <h3>Combos <span id="comboCount"></span></h3>
+  <ul id="comboList"></ul>
 </div>
 
 <div id="overlay">
@@ -72,8 +75,8 @@
     <h2 id="quizQ">1. What are you more afraid of?</h2>
     <label><input type="radio" name="fear" value="death"><span class="opt">A<svg viewBox="0 0 80 70" aria-hidden="true"><path d="M44 6C20 3 6 18 8 38s22 28 42 24 26-26 18-42S38 2 22 12"/></svg></span>Death<svg class="doodle" viewBox="0 0 120 80" aria-hidden="true"><path d="M18 62c-14-2-13-20 1-21-3-15 15-22 24-12 6-15 29-13 32 2 13-6 26 5 20 16 13 3 10 17-3 16z"/><path class="red" d="M38 44l16 6-13 4zM80 44l-16 6 13 4z"/></svg></label>
     <label><input type="radio" name="fear" value="taxes"><span class="opt">B<svg viewBox="0 0 80 70" aria-hidden="true"><path d="M44 6C20 3 6 18 8 38s22 28 42 24 26-26 18-42S38 2 22 12"/></svg></span>Taxes<svg class="doodle" viewBox="0 0 120 80" aria-hidden="true"><path d="M34 8l46 5-6 60-46-5zM42 22l28 3M41 32l28 3M40 42l16 2"/><path class="red" d="M58 48l34 6-3 16-34-6zM64 56l19 4"/></svg></label>
-    <button id="lock" disabled><b>Enter</b> Lock it in</button>
-    <div id="stamp" hidden>Locked in</div>
+    <button id="lock" disabled><b>Enter</b> Hand it in</button>
+    <div id="stamp" hidden>Noted</div>
   </form>
 </div>
 
@@ -83,6 +86,8 @@
 </div>
 
 <div id="dead" hidden>
+  <canvas id="obit" role="img" hidden></canvas>
+  <div id="deadSide">
   <h1 id="deadTitle">SPLAT</h1>
   <div id="deadScore">0</div>
   <div id="deadBest"></div>
@@ -90,7 +95,10 @@
   <button id="again" class="keyhint"><b>Space</b> go again</button>
   <button id="menuBtn" class="keyhint"><b>Enter</b> main menu</button>
   <p class="small keyhint"><span><b>R</b> rewind and pretend it never happened</span></p>
+  <button id="saveBtn" class="keyhint"><b>S</b> save the obituary</button>
+  </div>
 </div>
+<div id="comboTip" class="keyhint" hidden></div>
 
 <div id="ad" hidden>
   <div id="adTag"><b>AD BREAK</b>Your run is paused</div>

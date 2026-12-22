@@ -3,6 +3,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LANE, HALF_W, rand, pick } from './game.js';
 import { variant, tint } from './bake.js';
 import { dressPark } from './park.js';
+import { dressOffice, officeLitter } from './office.js';
+import { dressMarket, marketLitter } from './market.js';
 import { MATTE, GLOSS, PAINT, GLASS, PANE, LAMP, SHOP_NAMES, at, size, group, ball, tube, block, slab, pill, cone, hoop, lathe, rod, shell, blob, weld, adSign, shopSign } from './kit.js';
 
 // Everything beside, between and on top of the lanes that isn't traffic. Each kind of thing has a small
@@ -108,6 +110,7 @@ LITTER.skate = (o, x, z, k) => { // stickers, flat cans, a wheel, chalk
   else if (k % 3 === 1) o.push(bit(puck(0.055, 0.05, 9), pick([0xf0e6cf, 0xe8b92e]), x, 0.03, z));
   else o.push(bit(puck(0.05, 0.13, 7), pick([0xb8483c, 0x6a8a9a, 0xc8a04a]), x, 0.05, z, { r: [HALF, 0, rand(0, 3)] }));
 };
+LITTER.office = (...a) => officeLitter(bit, ...a); LITTER.market = (...a) => marketLitter(bit, ...a);
 function strip(decor) { let o; if (LAWN[decor]) o = lawn(decor); else { o = []; for (let k = 0; k < 42; k++) LITTER[decor](o, rand(-HALF_W - 15, HALF_W + 15), rand(-0.65, 0.65), k); } return new THREE.Mesh(mergeGeometries(o), COVER); }
 export function cover(decor) { const m = variant('cover ' + decor, 4, () => strip(decor)).clone(); m.receiveShadow = true; return m; }
 
@@ -471,7 +474,7 @@ export function dress(decor, i, s, put, hill) {
       for (let k = 0; k < 2; k++) put(tree('country'), far(s, 16, 60));
       if (roll(0.2)) put(FARM[pick(['barn', 'barn', 'silo', 'windmill', 'shed'])](), far(s, 24, 48));
       else if (roll(0.45)) put(pick([fence, crop, hedge, () => clump('country'), () => clump('country')])(), far(s, 16, 40));
-      if (roll(0.24)) { const c = cow(); c.rotation.y = rand(0, 6); put(c, far(s, 18, 35)); }
+      if (roll(0.24)) { const c = cow(); c.userData.creature = 'cow'; c.rotation.y = rand(0, 6); put(c, far(s, 18, 35)); }
       if (roll(0.3)) put(hill(0x7aa850), far(s, 60, 140));
       break;
     case 'stadium':
@@ -491,6 +494,8 @@ export function dress(decor, i, s, put, hill) {
       if (roll(0.55)) { const o = HOT[pick(Object.keys(HOT))](); o.scale.setScalar(rand(0.7, 1.5)); put(o, far(s, 15, 40)); }
       break;
     case 'skate': dressPark(i, s, put, tree); break;
+    case 'office': dressOffice(i, s, put); break;
+    case 'market': dressMarket(i, s, put); break;
     case 'space':
       if (roll(0.05)) put(planet(), far(s, 90, 160), rand(15, 50));
       if (roll(0.45)) put(LUNAR[pick(['crater', 'crater', 'rocks', 'rocks', 'lander', 'rover', 'dome', 'saucer', 'sprouts'])](), far(s, 15, 45));

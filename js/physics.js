@@ -3,6 +3,7 @@ import { G, LANE, rand, pick, laneOf } from './game.js';
 import { plastic, charMat, burst, smoke, sparks, fireball, decal, flash, shockwave, impactStar, sfx, sfxAt, loudness } from './fx.js';
 import { chainHit, addHit } from './combat.js';
 import { variant, bake, setFaded } from './bake.js';
+import { count, tally } from './record.js';
 
 // Everything that flies: launched vehicles, broken props, debris and ejected drivers.
 // Each body is a box (half extents hx, hy, hz) on a pivot at its centre.
@@ -29,7 +30,7 @@ function makeBody(mesh, worldPos, h, { hx, hy, hz, vel, ang, kind = 'thing', mas
 function removeBody(i) { const b = bodies[i]; if (!b) return; G.scene.remove(b.obj); bodies.splice(i, 1); }
 
 // ---------- Launching a vehicle out of traffic ----------
-const DRIVEN = new Set(['car', 'taxi', 'police', 'truck', 'bus', 'icecream', 'monster', 'tank', 'moto', 'cyclist']);
+const DRIVEN = new Set(['car', 'taxi', 'police', 'truck', 'bus', 'icecream', 'monster', 'tank', 'moto', 'cyclist', 'staffed']);
 export function launch(m, lane, { vel, ang, credit = true, moon = false, depth = 0, derail = false } = {}) {
   const i = lane.movers.indexOf(m);
   if (i < 0 || (m.kind === 'train' && !derail)) return null;
@@ -46,7 +47,10 @@ export function launch(m, lane, { vel, ang, credit = true, moon = false, depth =
   b.depth = depth;  // how many links down a chain reaction this is; chains die out after 3
   b.explosive = !m.soft && (m.type === 'tank' || m.type === 'icecream' || (depth === 0 && Math.random() < (G.player?.has('fury') ? 0.65 : 0.25)));
   if (moon) b.moon = true;
+  if (credit && !m.soft) count('launched');
   if (DRIVEN.has(b.type) && b.type !== 'tank') spawnDriver(wp.clone().setY(wp.y + h * 0.8), b.vel, m.type === 'cyclist' || m.type === 'moto');
+  m.mesh.getObjectByName('rider')?.removeFromParent(); // he left separately
+  if (m.bits) burst(wp.clone().setY(1), { count: 26, color: m.bits, speed: 5, up: 6, size: 0.11, life: 1.6, gravity: -9, drag: 1.4 });
   sfxAt(wp).glass();
   return b;
 }
@@ -150,12 +154,14 @@ export function breakProp(pr, lane, vel, credit = true) {
   if (oi >= 0) lane.obstacles.splice(oi, 1);
   const pos = new THREE.Vector3(pr.x, 0, lane.z);
   lane.group.remove(pr.mesh); setFaded(pr.mesh, false);
+  if (credit) tally('broke', pr.type);
   if (credit) addHit(25, pos.clone().setY(1.5), pick(['SMASH', 'CRUNCH', 'OOPS', 'VANDALISM']));
   if (pr.type === 'barrel') { explode(pos.clone().setY(0.6), 1, credit); return; }
   if (pr.type === 'hydrant') { geysers.push({ x: pr.x, z: lane.z, t: 6 }); sfxAt(pos).geyser(); }
   if (pr.type === 'mailbox') burst(pos.clone().setY(1), { count: 18, color: 0xffffff, speed: 4, up: 6, size: 0.12, life: 2.5, gravity: -3, drag: 2 });
   if (pr.type === 'shaker') burst(pos.clone().setY(1), { count: 40, color: 0xfff3c4, speed: 5, up: 6, size: 0.07, life: 2, gravity: -6, drag: 1.5 });
   if (pr.type === 'trash') burst(pos.clone().setY(0.8), { count: 14, color: [0x6a8a3a, 0x8a6a3a, 0xdddddd], speed: 4, up: 5, size: 0.14, life: 2 });
+  if (pr.bits) burst(pos.clone().setY(1), { count: 26, color: pr.bits, speed: 4.5, up: 5, size: 0.11, life: 1.8, gravity: -9, drag: 1.4 });
   if (pr.type === 'lamp') sparks(pos.clone().setY(4), 16);
   const v = vel.clone().setY(Math.max(vel.y, 6));
   throwMesh(pr.mesh, pos, { hx: pr.hx, hy: pr.hy, hz: pr.hx, vel: v, kind: 'prop', mass: 0.6, explosive: false, life: 8 });

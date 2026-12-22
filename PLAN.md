@@ -55,6 +55,17 @@ Working name.
 - Music for each world. 9 turns music off, 0 mutes everything, Esc pauses
 - New code files: `js/bake.js` (merging meshes), `js/minimap.js`, `js/chaos.js` (random events), `js/mission.js` (space mission), `js/combat.js`, `js/physics.js`, `js/roller.js`, `js/textures.js`, `js/vehicles.js`
 - Minigames built: fight, penalty, F1 lap, hill climb (`js/games/`), and work, a typing game that pops up mid-run (`js/work.js`)
+- Hill climb courses are random: 3 or 4 set pieces out of 7, three hill styles, four places. F1 has four circuits (duck pond, desert, snow, teatime), each also mirrored. Never the same one twice running
+- Life events (`js/lifeevents.js`, models in `js/lifeprops.js`, styles in `lifeevents.css`): mum, rent, school, battery, umbrella, parcel, wasp, gum, walkers, alarm. Test with `G.life('mum')`. They take turns with the ordinary chaos events. While one runs `G.lifeOn` holds its name and chaos waits; it borrows keys through `lifeKey`; `stopLife()` resets everything
+- THE WEDDING (`js/wedding.js`): rice, corks, rolling cake, scooters, dance floor, bouquet. The altar at lane 13 starts the ring game (`js/games/ring.js`, hands per character in `js/games/hands.js`). Win: newlyweds with tin cans. Lose: you drag a toaster
+- THE PINBALL MACHINE (`js/pinball.js`): bumpers, flippers, slingshots, drop targets, score reels; chrome balls and the drain kill
+- Worlds can build themselves: give a theme a `kit` with `build(lane, ...)` and `tick(lane, dt)`. A minigame with `place` stays out of the arcade cabinets
+- OFFICE (`js/office.js`, `js/boss.js`, `js/paper.js`): chair traffic, drifting paper, and the boss's floating head, who hands out the typing game 2 or 3 times per crossing. He waits for a life event to finish
+- SUPERMARKET (`js/market.js`): belts, runaway trolleys, scanner (first hit tags you, second kills), puddles, tills, tannoy
+- `js/labels.js`: many printed labels sharing one texture
+- Obituary on death (`js/obituary.js`, The Evening Kerb): true facts only, from `js/record.js`. S saves it as a PNG. New features should record what happened there and add names to `THINGS`, `PLACES` and `LIVED`
+- Key combos (`js/combos.js`, `js/moons.js`): 7, found ones are listed under the keys
+- Clone funeral (`js/funeral.js`): when a clone dies, and sometimes when you do
 - THE BIG MATCH: a football pitch to cross (`js/pitch.js`). The penalty is on its centre spot; score one and you knee slide off the pitch
 - Death or Taxes: a question before the first run picks what chases you (`js/chaser.js`, `js/taxes.js`). It texts you as it gets closer (`js/notify.js`)
 - Menu poses (`js/title.js`), standing-still fidgets (`js/idle.js`), 6 then 7 (`js/sixseven.js`), slime on the glass when you die (`js/smear.js`)

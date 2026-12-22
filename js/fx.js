@@ -1,4 +1,5 @@
 import { voices } from './voices.js';
+import { partySounds } from './partysounds.js';
 import * as THREE from 'three';
 import { G, rand, groundAt } from './game.js';
 
@@ -302,6 +303,7 @@ const throttle = (name, fn, gap = 0.04) => (...a) => {
 
 const SFX = {
   ...voices({ ctx, out, noise, tone }),
+  ...partySounds({ noise, tone }),
   jump: () => tone({ type: 'square', f0: 300, f1: 700, dur: 0.15, vol: 0.06 }),
   coin: () => { tone({ type: 'square', f0: 990, dur: 0.07, vol: 0.06 }); tone({ type: 'square', f0: 1320, dur: 0.15, vol: 0.06, delay: 0.07 }); },
   boom: () => { noise({ dur: 0.9, vol: 0.6, freq: 600, f1: 80 }); tone({ type: 'sine', f0: 110, f1: 28, dur: 0.7, vol: 0.45 }); },
@@ -346,6 +348,8 @@ const SFX = {
   close: () => tone({ type: 'triangle', f0: 700, f1: 1500, dur: 0.14, vol: 0.08 }),
   heart: (k = 1) => { for (const [d, v] of [[0, 1], [0.17, 0.7]]) tone({ type: 'sine', f0: 78, f1: 36, dur: 0.2, vol: 0.55 * k * v, delay: d }); noise({ dur: 0.7, vol: 0.12 * k, freq: 420, f1: 140 }); },
   death: () => { tone({ type: 'sawtooth', f0: 82, f1: 31, dur: 1.6, vol: 0.2, vibrato: 5 }); tone({ type: 'sawtooth', f0: 87, f1: 33, dur: 1.6, vol: 0.16, vibrato: 7 }); noise({ dur: 1.7, vol: 0.4, freq: 900, f1: 110 }); },
+  // one note of a very small funeral, a chord at a time
+  dirge: (n = 0) => { const [b, ...top] = [[110, 262, 330], [110, 262, 330], [98, 247, 294], [110, 262, 330], [87, 220, 349], [87, 220, 330], [82, 208, 294], [82, 208, 247]][n % 8]; tone({ type: 'triangle', f0: b, dur: 0.75, vol: 0.2 }); for (const f of top) { tone({ type: 'triangle', f0: f, dur: 0.7, vol: 0.07, vibrato: 2 }); tone({ type: 'sawtooth', f0: f / 2, dur: 0.6, vol: 0.018 }); } },
   push: () => { tone({ type: 'sine', f0: 1180, dur: 0.09, vol: 0.11 }); tone({ type: 'sine', f0: 1570, dur: 0.16, vol: 0.11, delay: 0.09 }); },
   key: () => { noise({ dur: 0.03, vol: 0.22, freq: rand(2200, 3200), type: 'bandpass', q: 1.2 }); tone({ type: 'triangle', f0: rand(240, 300), f1: 140, dur: 0.03, vol: 0.06 }); },
   wrong: () => tone({ type: 'square', f0: 150, f1: 120, dur: 0.22, vol: 0.08 }),
@@ -353,8 +357,12 @@ const SFX = {
   till: () => { noise({ dur: 0.12, vol: 0.2, freq: 2400, f1: 900, type: 'bandpass', q: 1 }); tone({ type: 'triangle', f0: 2093, dur: 0.6, vol: 0.1, delay: 0.1 }); tone({ type: 'triangle', f0: 2637, dur: 0.7, vol: 0.08, delay: 0.17 }); },
   audit: () => { noise({ dur: 1.5, vol: 0.32, freq: 2600, f1: 500, type: 'bandpass', q: 0.6 }); for (const [i, f] of [196, 185, 175, 147].entries()) tone({ type: 'sawtooth', f0: f, f1: i === 3 ? f * 0.85 : f, dur: i === 3 ? 0.8 : 0.24, vol: 0.09, vibrato: 5, delay: i * 0.25 }); },
   scribble: () => { for (let i = 0; i < 4; i++) noise({ dur: 0.07, vol: 0.1, freq: 3200 + i * 300, type: 'bandpass', q: 1.2, delay: i * 0.08 }); },
+  beep: (k = 0) => tone({ type: 'sine', f0: k > 1 ? 1175 : 880, dur: 0.12, vol: 0.26 }),
+  scan: () => { tone({ type: 'square', f0: 1980, dur: 0.16, vol: 0.09 }); tone({ type: 'sine', f0: 1980, dur: 0.2, vol: 0.14 }); },
+  paper: () => noise({ dur: 0.09, vol: 0.32, freq: 4200, f1: 2600, type: 'bandpass', q: 0.9 }),
   rumble: (k = 1) => { noise({ dur: 0.7, vol: 0.4 * k, freq: 170, f1: 90 }); tone({ type: 'sawtooth', f0: 46, f1: 40, dur: 0.6, vol: 0.12 * k }); },
 };
+export const addSfx = make => { for (const [k, f] of Object.entries(make({ tone, noise, sing: SFX.sing }))) sfx[k] = throttle(k, f); }; // more sounds, from other files
 export const sfx = Object.fromEntries(Object.entries(SFX).map(([k, f]) => [k, throttle(k, f, { scream: 0.3, roar: 0.6, groan: 0.6, yell: 0.5, race: 0, motor: 0 }[k] ?? 0.045)]));
 
 // How loud something is from where you stand: it fades with distance, and much sooner once it is behind you.
@@ -379,6 +387,8 @@ const TRACKS = {
   RIVER: { bpm: 96, root: 43, scale: [0, 2, 4, 7, 9], bass: '0.....2.3.....2.', lead: ['7..8..9...8..7..', '5..7..5.........', '7..8..9..11..9..', '8..7..5.........'], wave: 'triangle' },
   OLYMPICS: { bpm: 132, root: 48, scale: [0, 2, 4, 5, 7, 9, 11], bass: '0.0.4.4.5.5.4.4.', lead: ['7...7.7.9...7...', '9...11..13......', '7...7.7.9...11..', '13..11..9...7...'], wave: 'sawtooth' },
   'THE BIG MATCH': { bpm: 124, root: 43, scale: [0, 2, 4, 5, 7, 9, 11], bass: '0...0.0.3...4.4.', lead: ['7.7.9.9.11..9...', '7.7.9.9.7.......', '11..11..9.9.7...', '4.5.7...7.......'], wave: 'square' },
+  'THE WEDDING': { bpm: 118, root: 48, scale: [0, 2, 4, 5, 7, 9, 11], bass: '0...4.0.3...4.4.', lead: ['4..4.4.7....7.8.', '9..8.7.8........', '4..4.4.7....9.11', '10.9.8.7........'], wave: 'triangle' },
+  'THE PINBALL MACHINE': { bpm: 148, root: 41, scale: [0, 3, 5, 6, 7, 10], bass: '0.0.3.0.2.0.5.4.', lead: ['6.8.6.9.8.6.....', '6.8.6.9.11..9...', '12..11.9.8.9.8..', '6...4.5.6.......'], wave: 'square' },
   // a slow, sorry little waltz for whoever is sliding down the screen
   DEATH: { bpm: 66, soft: true, root: 45, scale: [0, 2, 3, 5, 7, 8, 11], bass: '0.....4.....2...', lead: ['9...8...7...6...', '7.....4.........', '10..9...8...7...', '6...8...7.......'], wave: 'triangle' },
   SUBWAY: { bpm: 126, root: 40, scale: [0, 3, 5, 6, 7, 10], bass: '0.00..0.0.00.35.', lead: ['6..6..8.....6...', '......11..10.8..', '6..6..8..10.....', '11.10.8.6.......'], wave: 'square' },
@@ -386,6 +396,9 @@ const TRACKS = {
   'INSIDE A PIZZA': { bpm: 138, root: 45, scale: [0, 2, 3, 5, 7, 8, 11], bass: '0...4...0...4...', lead: ['7.7.9.8.7.....4.', '6.6.8.7.6.....4.', '9.9.11.10.9...7..', '8.7.6.8.7.......'], wave: 'triangle' },
   MISSION: { bpm: 144, root: 41, scale: [0, 2, 3, 5, 7, 8, 10], bass: '0.00.0000.00.040', lead: ['7...7.9.11......', '12..11..9...7...', '7...7.9.11..14..', '13..12..11......'], wave: 'sawtooth' },
   'SKATE PARK': { bpm: 152, root: 40, scale: [0, 2, 4, 5, 7, 9, 10], bass: '0.0000.03.3334.4', lead: ['7.7.9.7.11..9.7.', '10..9.7.....4.7.', '7.7.9.7.11..14..', '13.11.9.11.9.7..'], wave: 'square' },
+  // a bossa nova for photocopiers, and something nobody asked for coming out of the ceiling
+  OFFICE: { bpm: 104, root: 43, scale: [0, 2, 3, 5, 7, 9, 10], bass: '0...4.0.3...7.3.', lead: ['7..9..8...7.....', '7..9..11..9.....', '10..9..8..7..6..', '7.....4.........'], wave: 'triangle' },
+  SUPERMARKET: { bpm: 112, root: 48, scale: [0, 2, 4, 5, 7, 9, 11], bass: '0..4..0.5..2..4.', lead: ['9...7.9.11..9...', '8...7.8.10......', '9...11..14..11..', '12..11..9...7...'], wave: 'sine' },
   SPACE: { bpm: 88, root: 41, scale: [0, 2, 4, 6, 7, 9, 11], bass: '0.......4.......', lead: ['7...11..9.......', '13......11......', '7...9...11..14..', '13..............'], wave: 'sine' },
 };
 let bus = null, lp = null, step = 0, nextT = 0, playing = '';

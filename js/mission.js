@@ -6,6 +6,7 @@ import { asteroidMesh, coinMesh, cow } from './world.js';
 import { makeVehicle } from './vehicles.js';
 import { makeCharacter } from './characters.js';
 import { seated, steering } from './rides.js';
+import { list } from './record.js';
 import { C, addHit } from './combat.js';
 
 // Space mission: fly a pizza through an asteroid field, then straight into a pizza the size of a planet.
@@ -188,7 +189,7 @@ function add(kind, o, r, hp, x, y, z = FAR) { o.position.set(x, y, z); M.root.ad
 
 const whiteout = () => { const f = $('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); };
 function finish() {
-  const m = M, delivered = m.hull > 0, perfect = m.hull === HULL;
+  const m = M, delivered = m.hull > 0, perfect = m.hull === HULL; list('games', { id: 'mission', won: delivered, perfect });
   endMission();
   sfx.bigKick(); sfx.splat(); sfx.boom();
   whiteout();

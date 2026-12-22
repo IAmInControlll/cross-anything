@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { G, rand, pick, clamp, toast } from '../game.js';
 import { burst, sparks, dust, smoke, fireball, flash, impactStar, popup, sfx } from '../fx.js';
 import { bake, cloneVariant } from '../bake.js';
-import { MATTE, GLOSS, PAINT, LAMP, GLASS, at, size, group, ball, tube, block, slab, hoop, rod, shell, blob, cone, adSign } from '../kit.js';
+import { MATTE, GLOSS, PAINT, LAMP, GLASS, at, size, group, ball, tube, block, slab, hoop, rod, shell, blob, cone, pill, adSign } from '../kit.js';
 import { groundMat } from '../textures.js';
 import { tree, cow } from '../scenery.js';
 import { coinMesh } from '../world.js';
@@ -21,23 +21,47 @@ const PIECES = {
   bridge: { len: 38, gap: [5, 33], y: u => u < 5 ? 0.7 * smooth(0, 5, u) : u < 33 ? PIT : 0.7 * (1 - smooth(33, 38, u)) },
 };
 const PLANK = 0.7, PAD = [29, 41.5]; // PAD: the boost strip before the jump
+// and some without a drop in them
+const BUMPS = {
+  steps: { len: 50, y: u => [6, 13, 20, 27].reduce((h, s) => h + 0.85 * smooth(s, s + 2.4, u), 0) - 3.4 * smooth(32, 50, u) },
+  whoops: { len: 42, y: u => 0.5 * (1 - Math.cos(u / 5.25 * 6.283)) * smooth(0, 5, u) * (1 - smooth(37, 42, u)) },
+  bowl: { len: 52, y: u => -4.6 * (smooth(0, 20, u) - smooth(29, 52, u)) },
+  ledge: { len: 50, y: u => 3.9 * smooth(0, 19, u) - 2.3 * smooth(25, 26.6, u) - 1.6 * smooth(30, 50, u) },
+  table: { len: 46, y: u => 2.7 * (smooth(0, 13, u) - smooth(24, 46, u)) + 0.5 * smooth(9, 14, u) * (1 - smooth(14, 17, u)) },
+};
+const NONE = { x: -905, a: -900, b: -880, gap: [5, 25] }; // stands in for a set piece this course hasn't got
+// how the ordinary hills between them roll: height, length, and how lumpy
+const STYLES = [[1, 1, 1], [1.4, 1.5, 0.6], [0.9, 0.86, 1.6]];
+const shuffled = a => a.map(v => [Math.random(), v]).sort((p, q) => p[0] - q[0]).map(p => p[1]);
+let before = '';
 function makeCourse() {
-  const first = Math.random() < 0.5 ? ['jump', 'bridge'] : ['bridge', 'jump'], spots = [rand(66, 78), rand(178, 192)];
-  const pieces = first.map((kind, i) => ({ kind, ...PIECES[kind], x: spots[i] })); for (const p of pieces) { p.a = p.x + p.gap[0]; p.b = p.x + p.gap[1]; }
+  let kinds; do { // never the same line-up twice running
+    const extra = shuffled(Object.keys(BUMPS)); kinds = shuffled(pick([['jump', 'bridge', extra[0]], ['jump', extra[0], extra[1]], ['bridge', extra[0], extra[1], extra[2]]]));
+  } while (kinds.join() === before); before = kinds.join();
+  const all = kinds.map(kind => ({ kind, ...(PIECES[kind] ?? BUMPS[kind]) })), room = L - 24 - 36 - all.reduce((n, p) => n + p.len, 0), share = all.map(() => rand(0.6, 1.4)), sum = share.reduce((a, b) => a + b, rand(0.3, 1));
+  let at = 36; all.forEach((p, i) => { at += i || kinds.length < 4 ? room * share[i] / sum : 0; p.x = at; at += p.len; if (p.gap) { p.a = p.x + p.gap[0]; p.b = p.x + p.gap[1]; } });
+  const pieces = all.filter(p => p.gap), [tall, long, lumpy] = pick(STYLES);
   const H = []; let f1 = rand(0, 6), f2 = rand(0, 6), wide = 1;
   for (let x = X0; x <= X1; x += DX) {
     const k = clamp(x / (L - 25), 0, 1); if (Math.random() < 0.02) wide = rand(0.97, 1.25);
-    f1 += DX * 6.283 / (29 - 6.5 * k) / wide; f2 += DX * 6.283 / 7.8;
+    f1 += DX * 6.283 / (29 - 6.5 * k) / wide / long; f2 += DX * 6.283 / 7.8;
     let calm = smooth(7, 26, x) * (1 - smooth(L - 22, L - 8, x)), y = 0;
-    for (const p of pieces) { calm *= 1 - smooth(p.x - 9, p.x, x) * (1 - smooth(p.x + p.len, p.x + p.len + 9, x)); if (x > p.x && x < p.x + p.len) y = p.y(x - p.x); }
-    H.push(y + calm * ((0.95 + 1.45 * k) * Math.sin(f1) + (0.13 + 0.12 * k) * Math.sin(f2)));
+    for (const p of all) { calm *= 1 - smooth(p.x - 9, p.x, x) * (1 - smooth(p.x + p.len, p.x + p.len + 9, x)); if (x > p.x && x < p.x + p.len) y = p.y(x - p.x); }
+    H.push(y + calm * ((0.95 + 1.45 * k) * tall * Math.sin(f1) + (0.13 + 0.12 * k) * lumpy * Math.sin(f2)));
   }
   const ground = x => { const f = clamp((x - X0) / DX, 0, H.length - 1.001), i = Math.floor(f); return H[i] + (H[i + 1] - H[i]) * (f - i); };
-  return { H, pieces, ground, jump: pieces.find(p => p.kind === 'jump'), bridge: pieces.find(p => p.kind === 'bridge') };
+  return { H, kinds, pieces, ground, jump: pieces.find(p => p.kind === 'jump') ?? NONE, bridge: pieces.find(p => p.kind === 'bridge') ?? NONE };
 }
-// the land changes as you go: meadow, autumn, snow
-const LAND = [[0, 0x5a9a34], [0.3, 0x6f9c30], [0.48, 0xc88a28], [0.66, 0xb8602a], [0.82, 0xb4bfcc], [1.3, 0xbccad8]].map(([k, c]) => [k, new THREE.Color(c)]);
-const land = (x, out) => { const k = clamp(x / L, 0, 1.29); for (let i = 1; i < LAND.length; i++) if (k <= LAND[i][0]) return out.copy(LAND[i - 1][1]).lerp(LAND[i][1], (k - LAND[i - 1][0]) / (LAND[i][0] - LAND[i - 1][0])); return out; };
+// four places to drive through; in each the land changes as you go
+const PLACES = [
+  { name: 'THE HILLS', land: [[0, 0x5a9a34], [0.3, 0x6f9c30], [0.48, 0xc88a28], [0.66, 0xb8602a], [0.82, 0xb4bfcc], [1.3, 0xbccad8]], dirt: 0x7d4e2c, deep: 0x543322, sky: { top: 0x4a9fe0, bot: 0xcfe9f2 }, plant: k => k > 0.62 ? snowTree() : tree('country') },
+  { name: 'THE DESERT', land: [[0, 0xdcae62], [0.35, 0xd08a42], [0.7, 0xb4562e], [1.3, 0xc8763c]], dirt: 0x9a5830, deep: 0x6b3320, sky: { top: 0x4a96d6, bot: 0xf8dfb4 }, plant: () => Math.random() < 0.7 ? cactus() : tree('volcano') },
+  { name: 'THE FROZEN BIT', land: [[0, 0xc6d2df], [0.4, 0xaec2d8], [0.8, 0xd2dce8], [1.3, 0xbfcfe0]], dirt: 0x75808f, deep: 0x4a5464, sky: { top: 0x6f97c6, bot: 0xe6eef5 }, plant: () => snowTree() },
+  { name: 'BEDTIME', land: [[0, 0x6d8a3e], [0.35, 0x8a7a4a], [0.7, 0x7a5570], [1.3, 0x5c4a80]], dirt: 0x5f3f3a, deep: 0x3a2836, sky: { top: 0x4b3d86, bot: 0xf6b088 }, plant: () => tree('country') },
+].map(p => ({ ...p, land: p.land.map(([k, c]) => [k, new THREE.Color(c)]) }));
+let place = pick(PLACES);
+const land = (x, out) => { const k = clamp(x / L, 0, 1.29), LAND = place.land; for (let i = 1; i < LAND.length; i++) if (k <= LAND[i][0]) return out.copy(LAND[i - 1][1]).lerp(LAND[i][1], (k - LAND[i - 1][0]) / (LAND[i][0] - LAND[i - 1][0])); return out; };
+const cactus = () => { const t = cloneVariant('climb cactus', 3, () => { const g = group(at(pill(0.3, 1.9, 0x5c9a4a, MATTE, 12), 0, 1.2, 0)); for (const s of Math.random() < 0.7 ? [-1, 1] : [1]) { const y = rand(0.9, 1.6); g.add(at(pill(0.17, 0.4, 0x5c9a4a, MATTE, 10), s * 0.45, y, 0, 0, 0, Math.PI / 2), at(pill(0.17, 0.6, 0x68a854, MATTE, 10), s * 0.74, y + 0.4, 0)); } if (Math.random() < 0.6) g.add(at(ball(0.16, 0xe85a8a, MATTE, 10, 8), 0, 2.5, 0)); return g; }); t.scale.setScalar(rand(0.9, 1.5)); t.rotation.y = rand(-0.5, 0.5); return t; };
 
 // a long strip of land: rows of [z, y offset, colour(x)], each quad row with one normal direction
 function strip(xs, height, rows) {
@@ -55,7 +79,7 @@ function strip(xs, height, rows) {
 }
 const LANDM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide });
 function hills(c) {
-  const xs = c.H.map((_, i) => X0 + i * DX), dirt = new THREE.Color(0x7d4e2c), deep = new THREE.Color(0x543322), shade = (k, a = 1) => (x, o) => land(x, o).multiplyScalar(k * (Math.floor(x / 2.5) % 2 ? a : 1));
+  const xs = c.H.map((_, i) => X0 + i * DX), dirt = new THREE.Color(place.dirt), deep = new THREE.Color(place.deep), shade = (k, a = 1) => (x, o) => land(x, o).multiplyScalar(k * (Math.floor(x / 2.5) % 2 ? a : 1));
   const lip = x => 0.34 + 0.16 * Math.sin(x * 2.3) + 0.12 * Math.sin(x * 5.1);
   const m = strip(xs, c.ground, [
     [-9, (x, h) => h + 0.5 + 0.5 * Math.sin(x * 0.31), -1.35, 0, false, shade(0.86, 0.94)], [-1.35, 0, 1.35, 0, false, (x, o) => o.copy(dirt).multiplyScalar(1.12)], [1.35, 0, 2.4, 0, false, shade(0.95, 0.95)],
@@ -65,20 +89,20 @@ function hills(c) {
 }
 const snowTree = () => { const t = cloneVariant('climb pine', 3, () => { const g = group(at(tube(0.12, 0.18, 0.8, 0x6a4c36), 0, 0.4, 0)), k = rand(0.85, 1.2); for (let i = 0; i < 4; i++) g.add(at(cone(1.05 - i * 0.22, 1.1, i % 2 ? 0x3f6b52 : 0x4a7a5c, MATTE, 10), 0, (1 + i * 0.62) * k, 0), at(cone(0.72 - i * 0.16, 0.62, 0xf6f9fc, MATTE, 10), 0, (1.27 + i * 0.62) * k, 0)); return g; }); t.scale.setScalar(rand(0.85, 1.25)); return t; };
 // hazy ridges behind, the same every time
-let back = null;
+let back = null; const backs = new Map();
 function backdrop() {
-  if (back) return back;
-  const root = group(), haze = new THREE.Color(SKY.bot), xs = []; for (let x = -130; x <= L + 190; x += 2) xs.push(x);
+  if (backs.has(place)) return back = backs.get(place);
+  const root = group(), haze = new THREE.Color(place.sky.bot), xs = []; for (let x = -130; x <= L + 190; x += 2) xs.push(x);
   [[-15, 1.5, 3.2, 31, 0.1, 0.8], [-34, 6, 5, 47, 0.32, 0.76], [-68, 13, 9, 83, 0.6, 0.74]].forEach(([z, y, a, w, fog, k], n) => {
     const h = x => y + a * Math.sin(x / w * 6.28 + n * 2) + a * 0.3 * Math.sin(x / w * 15 + n), tone = d => (x, o) => land(x, o).multiplyScalar(k * d).lerp(haze, fog);
     root.add(strip(xs, h, [[z - 10, 0.8, z, 0, false, tone(1.1)], [z, 0, z + 3.5, () => -30, true, tone(0.86)]]));
     if (n > 1) return;
-    const still = group(); for (let x = -40; x < L + 60; x += rand(3, 9) * (n + 1)) { const t = Math.random() < 0.8 ? (x > L * 0.62 ? snowTree() : tree('country')) : blob(rand(0.7, 1.3), 0x5b8a3c); t.scale.multiplyScalar(1.1 + n * 0.5); still.add(at(t, x, h(x) - 0.1, z - rand(0.5, 6))); }
+    const still = group(); for (let x = -40; x < L + 60; x += rand(3, 9) * (n + 1)) { const t = Math.random() < 0.8 ? place.plant(x / L) : blob(rand(0.7, 1.3), place.land[0][1].getHex()); t.scale.multiplyScalar(1.1 + n * 0.5); still.add(at(t, x, h(x) - 0.1, z - rand(0.5, 6))); }
     if (!n) for (let i = 0; i < 6; i++) { const x = 22 + i * 52, g = group(at(adSign(i * 3 + 1, 7, 3.5), 0, 5, 0.12), at(slab(7.4, 3.9, 0.16, 0x3a3d45), 0, 5, 0), at(block(0.25, 6, 0.2, 0x55595f), -2, 1, -0.1), at(block(0.25, 6, 0.2, 0x55595f), 2, 1, -0.1)); still.add(at(g, x, h(x) - 0.4, z + 0.5)); }
     bake(still); for (const o of still.children) o.castShadow = false; root.add(still);
   });
   root.traverse(o => { o.frustumCulled = false; });
-  return back = root;
+  backs.set(place, root); return back = root;
 }
 
 // ---------- signs, painted once ----------
@@ -135,7 +159,9 @@ function finishArch() {
 
 // ---------- the ride ----------
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = V(), _s = V(1, 1, 1);
+let fresh = true;
 function create(ctx) {
+  if (!fresh) place = pick(PLACES.filter(p => p !== place)); fresh = false; Object.assign(SKY, place.sky); document.getElementById('miniTitle').textContent = place.name; // somewhere else each time
   const { root, base, player, held, hud, bar } = ctx, course = makeCourse(), home = player.pos.clone(), { ground, bridge, jump } = course, own = [];
   G.scene.fog.color.set(SKY.bot); root.add(backdrop());
   const world = (x, y, z = 0) => V(base.x + x, base.y + y, base.z + z), add = (o, x, y, z = 0) => { o.position.set(x, y, z); root.add(o); return o; };
@@ -156,7 +182,7 @@ function create(ctx) {
   const free = (x, m = 3) => course.pieces.every(p => x < p.a - m || x > p.b + m);
   for (let i = 0; i < 5; i++) { const x = (i + 1) * 50; if (free(x)) add(sign(i), x, ground(x) - 0.1, -2.2); }
   add(sign(5), bridge.x - 5, ground(bridge.x - 5) - 0.1, -2.2); add(sign(6), jump.x + 21, ground(jump.x + 21) - 0.1, -2.2); add(sign(7), 24, ground(24) - 0.1, -2.2);
-  for (let x = -20; x < L + 40; x += rand(5, 11)) if (free(x, 2)) { const o = Math.random() < 0.72 ? (x > L * 0.62 ? snowTree() : tree('country')) : cloneVariant('climb cow ' + (x > 0), 2, () => { const k = cow(); const w = group(k); return w; }); o.rotation.y = rand(0, 6); add(o, x, ground(x) + 0.2, rand(-7.5, -4)); }
+  for (let x = -20; x < L + 40; x += rand(5, 11)) if (free(x, 2)) { const o = Math.random() < 0.72 ? place.plant(x / L) : cloneVariant('climb cow ' + (x > 0), 2, () => { const k = cow(); const w = group(k); return w; }); o.rotation.y = rand(0, 6); add(o, x, ground(x) + 0.2, rand(-7.5, -4)); }
   for (let x = -16; x < L + 30; x += rand(3, 7)) if (free(x, 3)) { const o = Math.random() < 0.12 ? cloneVariant('climb fossil', 1, fossil) : cloneVariant('climb rock', 4, () => group(blob(1, 0xa08468, { detail: 1, flat: 0.7 }))); o.scale.setScalar(o.children.length && Math.random() < 0.5 ? rand(0.3, 0.8) : 0.6); o.rotation.z = rand(-0.5, 0.5); add(o, x, ground(x) - rand(1.3, 6), 2.38); }
   for (let i = 0; i < 8; i++) { const x = jump.x + PAD[0] + 0.7 + i * 1.45, a = add(new THREE.Mesh(CHEVRON, CHEVM), x, ground(x) + 0.05); a.rotation.z = Math.atan((ground(x + 0.6) - ground(x - 0.6)) / 1.2); }
   add(cloneVariant('climb finish', 1, finishArch), L, ground(L) - 0.1, 0);
@@ -216,7 +242,7 @@ function create(ctx) {
     if (phase === 'go') { const hx = car.x + HEAD[0] * c - HEAD[1] * s, hy = car.y + HEAD[0] * s + HEAD[1] * c; if (!fell && solid(hx) > hy - 0.27) crash(hx, hy); upside = c < -0.2 && scrape ? upside + STEP : 0; if (upside > 0.7) crash(hx, hy); }
   }
   function land1(hit, both) {
-    squashV -= Math.min(hit, 9) * 0.9; bobV -= hit * 1.2; const w = world(car.x, car.y - 0.8); dust(w, 5 + Math.min(8, hit * 1.2), car.x > L * 0.72 ? 0xf4f7fb : 0xb08a5c, 2.4, 0.4); hit > 4 ? sfx.thud() : sfx.land(); if (hit > 5) { G.camShake = Math.max(G.camShake, 0.35); sfx.crunch(); }
+    squashV -= Math.min(hit, 9) * 0.9; bobV -= hit * 1.2; const w = world(car.x, car.y - 0.8); dust(w, 5 + Math.min(8, hit * 1.2), (place === PLACES[2] || place === PLACES[0] && car.x > L * 0.72) ? 0xf4f7fb : 0xb08a5c, 2.4, 0.4); hit > 4 ? sfx.thud() : sfx.land(); if (hit > 5) { G.camShake = Math.max(G.camShake, 0.35); sfx.crunch(); }
   }
   function flip(k, backward) { flips += k; const w = world(car.x, car.y + 2.6); popup(w, `${k > 1 ? 'DOUBLE ' : ''}${backward ? 'BACKFLIP' : 'FRONTFLIP'} +${k * 200}`, 'big'); sfx.combo(k + 1); sfx.ding(); burst(w, { count: 18, color: [0xffe27a, 0xff5a8a], glowy: true, speed: 5, up: 3, size: 0.09, life: 0.7 }); }
   function eject(vx, vy) {
@@ -256,7 +282,7 @@ function create(ctx) {
     for (const w of wheels) {
       if (w.loose) { const q = w.loose; q.vy -= 22 * dt; q.x += q.vx * dt; q.y += q.vy * dt; const h = solid(q.x) + R; if (q.y < h && h - q.y < 2) { q.y = h; q.vy = Math.abs(q.vy) * 0.6; } w.m.position.set(q.x, q.y, 0); w.m.rotation.z -= q.vx / R * dt; continue; }
       if (!w.on) w.rate += ((gas ? -34 : brake ? 22 : w.rate) - w.rate) * Math.min(1, dt * 6); w.spin += w.rate * dt; const want = -0.05 - REST + w.pen; w.y += (want - w.y) * Math.min(1, dt * (w.pen ? 40 : 14)); w.m.position.set(w.s * AXLE, w.y, 0); w.m.rotation.z = w.spin; w.c.forEach(k => { k.scale.y = Math.max(0.12, 0.02 - w.y); });
-      if (w.on && (gas || (brake && car.vx > 3)) && Math.random() < dt * (w.s < 0 ? 26 : 9)) dust(world(car.x + w.s * AXLE * cos(), car.y - 0.85, rand(-0.6, 0.6)), 1, car.x > L * 0.72 ? 0xf4f7fb : 0xb08a5c, 1.6, 0.26);
+      if (w.on && (gas || (brake && car.vx > 3)) && Math.random() < dt * (w.s < 0 ? 26 : 9)) dust(world(car.x + w.s * AXLE * cos(), car.y - 0.85, rand(-0.6, 0.6)), 1, (place === PLACES[2] || place === PLACES[0] && car.x > L * 0.72) ? 0xf4f7fb : 0xb08a5c, 1.6, 0.26);
     }
     // the driver: a head on a spring
     const jolt = clamp((car.vy - y0) / Math.max(dt, 0.004), -60, 60); bobV += (-bob * 150 - bobV * 8 - jolt * 0.5 + (gas ? 5 : brake ? -9 : 0)) * dt; bob = clamp(bob + bobV * dt, -0.5, 0.5);

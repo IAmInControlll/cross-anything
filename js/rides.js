@@ -313,7 +313,7 @@ const frameOf = (q, d, h, e) => q.setFromRotationMatrix(m1.makeBasis(h, d, e.cro
 const d0 = V(), h0 = V(), e0 = V(), d1 = V(), h1 = V();
 
 // Bend a two-bone limb so its end lands on `to` (in the space the limb hangs from). `pole` is the way the joint points, `way` which way it folds.
-function solve(limb, hinge, a, b, way, to, pole, w) {
+export function solve(limb, hinge, a, b, way, to, pole, w) {
   const mid = hinge.parent === limb ? null : hinge.parent;
   d1.copy(to).sub(limb.position); const D = clamp(d1.length(), abs(a - b) + 0.004, a + b - 0.0005); d1.normalize();
   const bend = way * acos(clamp((D * D - a * a - b * b) / (2 * a * b), -1, 1));

@@ -233,7 +233,7 @@ function clearView(cam) {
 // ---------------- per frame ----------------
 export function updateCamera(dt) {
   if (G.mission) return; // took off this very frame
-  const p = G.player, sinks = ['water', 'lava', 'sauce', 'roller'].includes(p.deathCause);
+  const p = G.player, sinks = ['water', 'lava', 'sauce', 'drain', 'roller'].includes(p.deathCause);
   let mode = VIEWS[G.camMode] ?? 'classic';
   const plain = mode === 'classic';
   if (plain && p.dead && !sinks && !intro) return; // freeze the camera so you can splat on it

@@ -6,6 +6,7 @@ import { duck, cow, bananaCar } from './world.js';
 import { makeProp } from './vehicles.js';
 import { launch, breakProp, spawnDriver, throwMesh } from './physics.js';
 import { addHit } from './combat.js';
+import { list } from './record.js';
 
 // Random events that interrupt the run. Each one gives you something new to kick.
 const actors = [];
@@ -33,7 +34,7 @@ function stampede() {
   for (let i = 0; i < 34; i++) {
     const g = variant('suit', 5, suitModel).clone(true), limbs = g.children.filter(o => o.userData.live);
     const pos = new THREE.Vector3(p.pos.x - dir * rand(17, 38), 0, p.pos.z - rand(-1, 11)), v = rand(7.5, 10);
-    g.rotation.y = dir > 0 ? -Math.PI / 2 : Math.PI / 2; G.scene.add(g);
+    g.rotation.y = dir > 0 ? -Math.PI / 2 : Math.PI / 2; g.userData.creature = 'businessman'; G.scene.add(g);
     actors.push({ g, t: 0, update(dt) {
       this.t += dt; pos.x += dir * v * dt;
       const ph = this.t * 15 + i;
@@ -95,16 +96,16 @@ const jelly = () => { G.jelly = 10; toast('JELLY HOUR'); };
 
 // a shuffled deck, so events don't repeat until you've seen them all
 const EVENTS = [stampede, bigDuck, airDrop, rushHour, stampede, bigDuck, airDrop, rushHour, moon, night, sneeze, jelly];
-let deck = [], wait = 12;
-export function resetChaos() { actors.length = 0; wait = rand(9, 13); }
+let deck = [], wait = 12, turn = Math.random() < 0.5;
+export function resetChaos() { G.stopLife?.(); for (const a of actors) if (a.g) G.scene.remove(a.g); actors.length = 0; wait = rand(9, 13); }
 export function addChaos(fn) { EVENTS.push(fn); }
 G.weather = airDrop;
 export { EVENTS };
 export function updateChaos(dt, slowDt) {
   for (let i = actors.length - 1; i >= 0; i--) if (!actors[i].update(slowDt)) { if (actors[i].g) G.scene.remove(actors[i].g); actors.splice(i, 1); }
-  if (G.player.dead || G.noChaos) return;
+  if (G.player.dead || G.noChaos || G.lifeOn) return; // one thing at a time
   if ((wait -= dt) > 0) return;
-  wait = rand(13, 20);
+  wait = rand(9, 14); if (G.life && (turn = !turn)) return void G.life(); // life events and plain chaos take turns
   if (!deck.length) deck = [...EVENTS].sort(() => Math.random() - 0.5);
-  deck.pop()();
+  const event = deck.pop(); list('events', event.name); event();
 }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PARTY_FLOORS, PARTY_TILES } from './partytextures.js';
 
 // Ground surfaces. Fine detail comes from small tiled canvases laid out in world space; big soft
 // patches of light and dark are added in the shader so the tiling never shows.
@@ -102,6 +103,32 @@ const DRAW = {
   },
 };
 
+// ---- indoors ----
+DRAW.officecarpet = (x, s) => { // carpet tiles, each laid with the pile the other way
+  const q = s / 4;
+  for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) {
+    const k = r(-5, 5) + ((a + b) % 2 ? 7 : -7); x.fillStyle = `rgb(${84 + k},${112 + k},${120 + k})`; x.fillRect(a * q, b * q, q, q);
+    for (let i = 0; i < 420; i++) { x.fillStyle = pick3(['rgba(20,34,40,0.2)', 'rgba(190,214,214,0.14)', 'rgba(214,170,96,0.2)']); const w = r(4, 13); (a + b) % 2 ? x.fillRect(a * q + r(0, q - w), b * q + r(0, q), w, 1.6) : x.fillRect(a * q + r(0, q), b * q + r(0, q - w), 1.6, w); }
+  }
+  x.strokeStyle = 'rgba(22,34,40,0.5)'; x.lineWidth = 2; for (let a = 0; a < 4; a++) { x.beginPath(); x.moveTo(a * q + 1, 0); x.lineTo(a * q + 1, s); x.moveTo(0, a * q + 1); x.lineTo(s, a * q + 1); x.stroke(); }
+};
+DRAW.corridor = (x, s) => { // speckled vinyl with castor marks
+  speckle(x, s, '#b9b09b', 9000, [1, 3], 0.13);
+  for (let i = 0; i < 500; i++) { x.fillStyle = pick3(['rgba(120,96,70,0.35)', 'rgba(70,96,104,0.35)', 'rgba(236,230,214,0.5)']); x.fillRect(r(0, s), r(0, s), 3, 2.2); }
+  for (let i = 0; i < 16; i++) { x.strokeStyle = `rgba(48,42,38,${r(0.08, 0.2)})`; x.lineWidth = r(1.5, 3); const y = r(0, s), a = r(0, s), l = r(60, 200); x.beginPath(); x.moveTo(a, y); x.quadraticCurveTo(a + l / 2, y + r(-22, 22), a + l, y + r(-14, 14)); x.stroke(); }
+};
+DRAW.lino = (x, s) => { // big checks, mopped a lot
+  const q = s / 4; for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) { x.fillStyle = (a + b) % 2 ? '#d9cfb8' : '#8db39e'; x.fillRect(a * q, b * q, q, q); }
+  for (let i = 0; i < 5000; i++) { x.fillStyle = r(0, 1) > 0.5 ? 'rgba(255,255,255,0.1)' : 'rgba(60,70,60,0.08)'; x.fillRect(r(0, s), r(0, s), 2, 2); }
+  x.strokeStyle = 'rgba(96,104,92,0.4)'; x.lineWidth = 1.5; for (let a = 0; a < 4; a++) { x.beginPath(); x.moveTo(a * q, 0); x.lineTo(a * q, s); x.moveTo(0, a * q); x.lineTo(s, a * q); x.stroke(); }
+};
+DRAW.shopfloor = (x, s) => { // where the trolleys go
+  speckle(x, s, '#6b7e8c', 9000, [1, 2.5], 0.09);
+  for (let i = 0; i < 26; i++) { x.strokeStyle = `rgba(34,40,48,${r(0.07, 0.2)})`; x.lineWidth = r(1.5, 3); const y = r(0, s), a = r(0, s); x.beginPath(); x.moveTo(a, y); x.lineTo(a + r(50, 190), y + r(-7, 7)); x.stroke(); }
+};
+DRAW.belt = (x, s) => speckle(x, s, '#3b3f46', 9000, [1, 2.5], 0.1);
+DRAW.scan = (x, s) => { x.fillStyle = '#2b3338'; x.fillRect(0, 0, s, s); x.strokeStyle = 'rgba(214,84,66,0.34)'; x.lineWidth = 3; for (let k = -4; k < 8; k++) { x.beginPath(); x.moveTo(k * s / 4, 0); x.lineTo(k * s / 4 + s, s); x.moveTo(k * s / 4 + s, 0); x.lineTo(k * s / 4, s); x.stroke(); } };
+
 const TIME = { value: 0 };
 export const tickSurfaces = t => { TIME.value = t; };
 const NOISE = `
@@ -123,9 +150,12 @@ function worldSpace(m, key, tile, colour, emissive = '') {
 }
 
 // how strongly each surface varies over distance, and how many metres one tile covers
+Object.assign(DRAW, PARTY_FLOORS);
 const SURFACE = {
+  ...PARTY_TILES,
   asphalt: { tile: 7, vary: 0.2 }, grass: { tile: 6, vary: 0.34 }, concrete: { tile: 4, vary: 0.14 }, skate: { tile: 6, vary: 0.1 }, skatelane: { tile: 6, vary: 0.1 }, gravel: { tile: 4, vary: 0.2 },
   track: { tile: 5, vary: 0.12 }, rock: { tile: 6, vary: 0.4 }, moon: { tile: 9, vary: 0.25 }, cheese: { tile: 6, vary: 0.2 },
+  officecarpet: { tile: 4, vary: 0.08 }, corridor: { tile: 5, vary: 0.05 }, lino: { tile: 4, vary: 0.04 }, shopfloor: { tile: 5, vary: 0.05 }, belt: { tile: 3, vary: 0.04 }, scan: { tile: 2, vary: 0.03 },
 };
 const mats = new Map();
 export function groundMat(kind, tintColor = 0xffffff) {

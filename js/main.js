@@ -7,7 +7,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { G, LANE, rand, pick, laneOf, toast } from './game.js';
 import { World, THEMES, warmUp } from './world.js';
 import { Player, STYLES, announceStyle } from './player.js';
-import { runAction, updateActions, updatePowers, powerList, rechargeList, actionList, punt, equipVehicle, unequipVehicle, clearActions } from './actions.js';
+import { livingClones, runAction, updateActions, updatePowers, powerList, rechargeList, actionList, punt, equipVehicle, unequipVehicle, clearActions } from './actions.js';
 import { updateFx, initFx, clearDecals, sfx, plastic, setMuted, audio, updateMusic } from './fx.js';
 import { updatePhysics, clearPhysics } from './physics.js';
 import { updateCombat, resetCombat, dash, kickPress, C } from './combat.js';
@@ -25,8 +25,19 @@ import { updateNotify, resetNotify } from './notify.js';
 import { sixSeven, updateSixSeven, stopSixSeven, busy } from './sixseven.js';
 import { answered, chaser, chaserInfo, setChaser, CHASERS } from './chaser.js';
 import { warmRides } from './rides.js';
+import { lifeEvent, updateLife, lifeKey, stopLife } from './lifeevents.js';
+import { wed, updateWedding } from './wedding.js';
+import { updatePinball } from './pinball.js';
+import { updateBoss, resetBoss, bossRig } from './boss.js';
+import { updateMarket, resetMarket } from './market.js';
+import { updatePaper, paperMesh } from './paper.js';
 import { makeCharacter } from './characters.js';
 import { groundMat, tickSurfaces } from './textures.js';
+import { newRecord, tick, visit, R } from './record.js';
+import { updateMoons, clearMoons, warmMoon } from './moons.js';
+import { updateCombos, resetCombos, showCombos, warmCombos } from './combos.js';
+import { updateFuneral, resetFuneral, yourFuneral, warmFuneral } from './funeral.js';
+import { died, obitFrame, closeObit, saveObit, warmObit } from './obituary.js';
 import { initCamera, updateCamera, placeCamera, parkCamera, startIntro, skipIntro, lensPass } from './camera.js';
 
 // signs are painted on canvases, so the font has to be there first (but never wait long for it)
@@ -202,7 +213,7 @@ function showCap(k, tap) {
 for (const c of $('legendList').querySelectorAll('.cap')) { c.onpointerenter = c.onfocus = () => showCap(c.dataset.k); c.onclick = () => showCap(c.dataset.k, true); }
 
 // ---------------- chaos events ----------------
-addChaos(() => adBreak()); addChaos(() => startWork()); addChaos(() => startWork()); G.work = startWork; G.eye = camera;
+addChaos(() => adBreak()); addChaos(() => startWork()); addChaos(() => startWork()); G.life = lifeEvent; G.work = startWork; G.eye = camera;
 G.chaos = EVENTS;
 
 // ---------------- game flow ----------------
@@ -211,7 +222,8 @@ function clearScene() {
 }
 let introduced = false, lastKey = '';
 function wipe() {
-  endMission(); endGame(); resetArcade(); stopSixSeven(); wipeSmear(); stopWork(); resetNotify(); lastKey = '';
+  endMission(); endGame(); resetArcade(); stopSixSeven(); wipeSmear(); stopWork(); stopLife(); resetNotify(); resetBoss(); resetMarket(); lastKey = '';
+  closeObit(); clearMoons(); resetCombos(); resetFuneral(); newRecord();
   clearScene();
   G.kHeld = undefined; shown = 0;
   clearActions();
@@ -233,8 +245,9 @@ function newGame() {
   document.getElementById('toast').classList.remove('on');
   startIntro(!introduced); introduced = true; // a look back at what is chasing you
 }
+G.onDeath = (cause, by, lane) => { died(cause, by, lane, working()); yourFuneral(livingClones()); };
 G.showDead = () => {
-  const isBest = C.points > best;
+  const isBest = C.points > best; R.best = isBest;
   if (isBest) { best = C.points; try { localStorage.setItem('crossanything.best', String(best)); } catch {} }
   $('deadScore').textContent = C.points.toLocaleString('en-US');
   $('deadBest').textContent = isBest ? 'New best!' : `Best ${best.toLocaleString('en-US')}`;
@@ -244,7 +257,7 @@ G.showDead = () => {
   $('dead').hidden = false;
 };
 G.onRewound = () => { $('vhs').hidden = true; };
-G.onRewindStart = () => { $('dead').hidden = true; };
+G.onRewindStart = () => { $('dead').hidden = true; closeObit(true); };
 
 function setPause(on) {
   if (on && (!G.running || G.player?.dead || G.paused)) return;
@@ -279,7 +292,7 @@ function toMenu() {
   document.body.classList.remove('danger', 'fury'); document.body.classList.add('title');
   document.activeElement?.blur(); $('dead').hidden = $('vhs').hidden = true; $('overlay').hidden = false; $('combo').hidden = true; $('buffs').innerHTML = buffHtml = ''; $('toast').classList.remove('on'); $('speedlines').classList.remove('on');
 }
-$('menuBtn').onclick = toMenu;
+$('menuBtn').onclick = toMenu; $('saveBtn').onclick = () => { saveObit(); $('saveBtn').blur(); }; showCombos(); warmObit();
 
 // ---------------- the question ----------------
 // Asked once, before your first run. After that only the button on the menu brings it back.
@@ -338,12 +351,14 @@ addEventListener('keydown', e => {
     return;
   }
   if (k === ' ' && over) { e.preventDefault(); if (!e.repeat) start(); return; }
+  if (k.toLowerCase() === 's' && over) { if (!e.repeat) saveObit(); return; }
   if (/^[,./'[\]\-=`?]$/.test(k)) e.preventDefault(); // Firefox opens its search box on / and '
   if (!G.running || G.paused || G.userPaused) return;
+  if (!G.mission && !busy() && !e.repeat && lifeKey(k.length === 1 ? k.toLowerCase() : k)) return; // a life event has this key
   G.keys.add(k.length === 1 ? k.toLowerCase() : k);
   skipIntro(); // already moving? get on with it
   if (e.repeat || G.mission || busy()) return; // the rocket reads held keys directly
-  if (!/^(Arrow.*|Shift| )$/.test(k)) { const six = lastKey === '6'; lastKey = k; if (k === '7' && six && sixSeven(camera)) return; }
+  if (!/^(Arrow.*|Shift| )$/.test(k)) { const six = lastKey === '6'; lastKey = k; if (k === '7' && six && !G.handsFull && sixSeven(camera)) return; }
   if (k === ' ') G.player.jump();
   else if (k === 'Shift') dash();
   else if (/^[a-z0-9,./'[\]\-=`?]$/i.test(k)) runAction(k.toLowerCase());
@@ -389,10 +404,16 @@ function takePenalty(lane) {
   if (G.player.vehicle) unequipVehicle();
   playGame(game, ({ points }) => { if (points > 0) { const p = G.player; p.slide = true; p.slideT = 0; p.vel.set(0, 0, -9); setTimeout(() => { if (p.slide) { toast('GOOOOOAL', 2.4); sfx.roar(); sfx.jingle(); } }, 900); } });
 }
+// Reached the altar. Get the ring on and you leave married, with tin cans; if not, you keep the toaster
+function marry(lane) {
+  const game = GAMES.find(g => g.id === 'ring'); if (!game || lane.altar.state !== 'wait') return; lane.altar.state = 'done';
+  if (G.player.vehicle) unequipVehicle();
+  playGame(game, ({ won }) => wed(won, lane));
+}
 function playGame(game, then) {
   const p = G.player, spot = p.pos.clone();
   p.buffs.clear(); p.riding = p.dive = p.tongue = null; p.vel.set(0, 0, 0); clearActions(); resetChaos(); clearPhysics();
-  Object.assign(G, { cine: 0, freeze: 0, quake: 0, upsideDown: 0, disco: 0, moonGravity: 0 }); G.slow.t = 0;
+  Object.assign(G, { cine: 0, freeze: 0, quake: 0, upsideDown: 0, disco: 0, moonGravity: 0 }); G.slow.t = 0; document.body.classList.remove('danger');
   parkCamera();
   startGame(game, result => {
     p.rig.root.visible = true; if (p.rig.pet) p.rig.pet.visible = true;
@@ -475,7 +496,7 @@ function frame(now) {
     const p = G.player;
     if (busy()) { updateSixSeven(dt, camera); updateHud(dt); composer.render(); return; }
     if (working()) { // at your desk: the world waits, what is behind you doesn't
-      G.worldScale = 1; updateRoller(dt, Math.min(1, p.maxLane / 220), 0.4); if (p.dead) stopWork(); else { updateWork(dt); p.animate(dt, false); } updateFx(dt); updateCamera(dt); updateHud(dt); composer.render(); return;
+      G.worldScale = 1; updateRoller(dt, Math.min(1, p.maxLane / 220), 0.4); if (p.dead) stopWork(); else { updateWork(dt); p.animate(dt, false); } updateBoss(dt); updateFx(dt); updateCamera(dt); updateHud(dt); composer.render(); return;
     }
     // timers
     for (const k of ['freeze', 'disco', 'quake', 'boost', 'moonGravity', 'night', 'jelly', 'rush', 'upsideDown']) G[k] = Math.max(0, (G[k] ?? 0) - dt);
@@ -487,7 +508,7 @@ function frame(now) {
     let ts = 1;
     if (G.hitstop > 0) { G.hitstop -= dt; ts = 0.02; }
     else if (G.slow?.t > 0) { G.slow.t -= dt; ts = G.slow.scale; }
-    G.worldScale = G.freeze > 0 ? 0 : (G.boost > 0 ? 2 : 1) * (G.sixth > 0 ? 0.3 : 1);
+    G.worldScale = G.freeze > 0 ? 0 : (G.boost > 0 ? 2 : 1) * (G.sixth > 0 ? 0.3 : 1) * (G.lifePace ?? 1);
     const wdt = dt * ts, pdt = dt * (ts < 1 ? Math.max(ts, ts * 1.6) : 1);
 
     if (G.mission) { (G.mini ? miniFrame : missionFrame)(wdt, dt); composer.render(); return; }
@@ -498,11 +519,14 @@ function frame(now) {
     updateCombat(pdt);
     updateActions(pdt);
     updatePhysics(wdt * (G.freeze > 0 ? 0 : 1));
-    updateRoller(wdt, Math.min(1, p.maxLane / 220));
+    updateRoller(wdt, Math.min(1, p.maxLane / 220), Math.min(1, G.lifePace ?? 1)); updateWedding(wdt); updatePinball(pdt);
+    updateCombos(pdt); updateFuneral(wdt);
+    if (!p.dead && !p.rewinding) tick(dt, rollerGap());
 
     // genre changes
     const theme = G.world.theme(laneOf(p.pos.z));
     if (theme !== lastTheme) {
+      visit('worlds', theme.name);
       if (lastTheme) { toast(theme.name, 2); sfx.ding(); }
       if (theme.pitch) sfx.whistle();
       if (theme.autoRun) setTimeout(() => { if (G.running && !G.player.dead) toast('HOLD DOWN TO STOP', 2.2); }, lastTheme ? 2100 : 4200);
@@ -514,9 +538,10 @@ function frame(now) {
     }
     const cab = !p.dead && !G.mission && G.world.lane(laneOf(p.pos.z));
     if (cab?.penalty && !p.dead && !p.rewinding && !p.riding && !p.dive && !p.flying && p.pos.y < 2) { takePenalty(cab); if (G.mission) return; }
+    if (cab?.altar?.state === 'wait' && !p.dead && !p.rewinding && !p.riding && !p.dive && !p.flying && p.pos.y < 2) { marry(cab); if (G.mission) return; }
     if (cab?.arcade && Math.abs(cab.arcade.x - p.pos.x) < 1.15 && Math.abs(cab.z - p.pos.z) < 1 && p.pos.y < 2) playArcade(cab);
 
-    updateChaos(dt, wdt * (G.freeze > 0 ? 0 : 1));
+    updateChaos(dt, wdt * (G.freeze > 0 ? 0 : 1)); updateLife(dt, wdt * (G.freeze > 0 ? 0 : 1)); updateBoss(dt); updateMarket(pdt); updatePaper(wdt * (G.freeze > 0 ? 0 : 1));
 
     // jelly hour: every lane wobbles
     if (G.jelly > 0) for (const l of G.world.lanes.values()) l.group.scale.set(1 + Math.sin(G.time * 8 + l.i) * 0.08, l.plan?.s ? 1 : 1 + Math.sin(G.time * 11 + l.i) * 0.5, 1); // ramps stay put, you are standing on them
@@ -533,7 +558,7 @@ function frame(now) {
     floor.position.x = p.pos.x; floor.position.z = p.pos.z;
     const dark = G.night > 0 || theme.name === 'SPACE';
     skyMat.uniforms.time.value = G.time;
-    skyMat.uniforms.cloud.value = dark || theme.name === 'THE FLOOR IS LAVA' ? 0 : 1;
+    skyMat.uniforms.cloud.value = dark || theme.indoors || theme.name === 'THE FLOOR IS LAVA' ? 0 : 1;
     sun.intensity += ((G.night > 0 ? 0.15 : G.disco > 0 ? 0.5 : theme.name === 'THE FLOOR IS LAVA' ? 1.3 : theme.name === 'SPACE' ? 2.1 : 2.7) - sun.intensity) * dt * 2;
     hemi.intensity += ((G.night > 0 ? 0.25 : 0.8) - hemi.intensity) * dt * 2;
     stars.material.opacity += ((dark ? 1 : 0) - stars.material.opacity) * dt * 2;
@@ -550,16 +575,17 @@ function frame(now) {
     stars.position.copy(camera.position);
 
     updateFx(wdt);
-    updateCamera(dt);
+    updateCamera(dt); updateMoons(dt);
     updateHud(dt);
   } else if (!G.running) {
     titleScene(dt);
   }
   composer.render();
+  if (over) obitFrame(renderer.domElement); // the photo has to be taken before the browser clears the canvas
 }
 // draw one of everything now, both chasers and the lens included, so the opening shot doesn't stall on shaders
 const tidy = warmUp();
-scene.add(warmRides(makeCharacter('frog')));
+scene.add(warmRides(makeCharacter('frog')), bossRig(), paperMesh(), warmMoon(), warmCombos(), warmFuneral());
 resetRoller(); showBoth();
 lensPass.enabled = true;
 renderer.setRenderTarget(composer.readBuffer); renderer.compile(scene, camera); renderer.setRenderTarget(null);

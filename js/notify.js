@@ -28,10 +28,17 @@ const box = document.getElementById('push'), text = document.getElementById('pus
 const used = new Map(); let stage = 99, quiet = 0, hideAt = 0, clock = 0;
 export function resetNotify() { stage = 99; quiet = 2.6; clock = 0; box.classList.remove('on'); }
 export function push(kind) {
+  if (G.phoneDead) return;
   const all = LINES[chaser()][kind], key = chaser() + kind; let left = used.get(key); if (!left?.length) used.set(key, left = [...all].sort(() => Math.random() - 0.5));
   const line = left.pop(); text.textContent = typeof line === 'function' ? line() : line;
   icon.src = document.getElementById('mapIcon').src; document.getElementById('pushWho').textContent = chaser() === 'taxes' ? 'The Taxman' : 'Death';
   box.classList.remove('on'); void box.offsetWidth; box.classList.add('on'); hideAt = clock + 4.2; quiet = 4; sfx.push();
+}
+// a text from anybody else
+export function textFrom(who, face, line) {
+  if (G.phoneDead) return;
+  text.textContent = line; icon.src = face; document.getElementById('pushWho').textContent = who;
+  box.classList.remove('on'); void box.offsetWidth; box.classList.add('on'); hideAt = clock + 4.2; quiet = 5; sfx.push();
 }
 export function updateNotify(dt, gap) {
   clock += dt; quiet -= dt; if (hideAt && clock > hideAt) { hideAt = 0; box.classList.remove('on'); }
