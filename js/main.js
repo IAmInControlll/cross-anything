@@ -38,13 +38,15 @@ import { updateMoons, clearMoons, warmMoon } from './moons.js';
 import { updateCombos, resetCombos, showCombos, warmCombos } from './combos.js';
 import { updateFuneral, resetFuneral, yourFuneral, warmFuneral } from './funeral.js';
 import { died, obitFrame, closeObit, saveObit, warmObit } from './obituary.js';
+import { initGfx, watchSpeed, gfxControl, texel } from './gfx.js';
+import { warmShaders, seeThrough, inTurn } from './warm.js';
 import { initCamera, updateCamera, placeCamera, parkCamera, startIntro, skipIntro, lensPass } from './camera.js';
 
 // signs are painted on canvases, so the font has to be there first (but never wait long for it)
 await Promise.race([document.fonts.load('90px "Lilita One"'), new Promise(r => setTimeout(r, 2000))]).catch(() => {});
 
 // ---------------- renderer, scene, camera ----------------
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const renderer = new THREE.WebGLRenderer({ powerPreference: 'high-performance' }); // edges are smoothed in the composer
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
@@ -65,16 +67,16 @@ window.G = G; // handy for poking at the game from the browser console
 // over-saturated gradient sky dome
 const skyMat = new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
-  uniforms: { top: { value: new THREE.Color(THEMES[0].skyTop) }, bot: { value: new THREE.Color(THEMES[0].skyBot) }, time: { value: 0 }, cloud: { value: 1 } },
+  uniforms: { top: { value: new THREE.Color(THEMES[0].skyTop) }, bot: { value: new THREE.Color(THEMES[0].skyBot) }, time: { value: 0 }, cloud: { value: 1 }, clouds: { value: 1 } },
   vertexShader: 'varying vec3 vp; void main(){ vp = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-  fragmentShader: `uniform vec3 top; uniform vec3 bot; uniform float time; uniform float cloud; varying vec3 vp;
+  fragmentShader: `uniform vec3 top; uniform vec3 bot; uniform float time; uniform float cloud; uniform float clouds; varying vec3 vp;
     float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h2(i), h2(i+vec2(1,0)), f.x), mix(h2(i+vec2(0,1)), h2(i+vec2(1,1)), f.x), f.y); }
     float fbm(vec2 p){ float v = 0., a = .5; for (int i = 0; i < 5; i++) { v += a * n2(p); p *= 2.03; a *= .5; } return v; }
     void main(){
       float h = clamp(vp.y*1.4+0.25,0.,1.);
       vec3 col = mix(bot, top, pow(h,0.8));
-      if (vp.y > 0.02) {
+      if (vp.y > 0.02 && cloud * clouds > 0.) {
         vec2 uv = vp.xz / (vp.y + 0.15) * 1.6 + vec2(time * 0.01, 0.);
         float c = smoothstep(0.5, 0.78, fbm(uv)) * smoothstep(0.02, 0.2, vp.y) * cloud;
         col = mix(col, mix(vec3(1.), bot, 0.25) * (0.8 + 0.25 * fbm(uv * 2.)), c * 0.85);
@@ -124,22 +126,10 @@ composer.addPass(bloom);
 composer.addPass(lensPass); // fisheye and double vision, off unless a view wants it
 composer.addPass(new OutputPass());
 
-addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
-});
-
-// if this machine can't keep up, quietly render fewer pixels
-const FULL = renderer.getPixelRatio(); let slowT = 0, ratio = FULL;
-let calm = 0;
-function watchSpeed(dt) {
-  if (performance.now() < 9000 || dt > 0.25) { slowT = 0; return; } // loading, or a one-off stall: not a slow machine
-  calm = dt < 1 / 55 ? calm + dt : 0; if (calm > 12 && ratio < FULL) { calm = 0; ratio = Math.min(FULL, ratio / 0.8); renderer.setPixelRatio(ratio); composer.setPixelRatio(ratio); }
-  slowT = dt > 1 / 45 ? slowT + dt : Math.max(0, slowT - dt * 2);
-  if (slowT > 2 && ratio > 0.7) { slowT = 0; ratio = Math.max(0.7, ratio * 0.8); renderer.setPixelRatio(ratio); composer.setPixelRatio(ratio); }
-}
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 
 initFx(scene);
+initGfx({ R: renderer, composer, bloom, sun, sky: skyMat });
 // everything created above stays across restarts; the rest is cleared
 const keep = new Set(scene.children);
 
@@ -264,6 +254,7 @@ function setPause(on) {
   G.userPaused = on; $('pause').hidden = !on; G.keys.clear();
 }
 $('resume').onclick = () => setPause(false);
+for (const el of document.querySelectorAll('.gfx')) gfxControl(el, () => { document.activeElement?.blur(); sfx.key(); });
 function showKeys(open) { $('legend').hidden = !open; if (G.running && !G.player.dead) { setPause(open); $('pause').hidden = true; } }
 const press = (id, fn) => { $(id).onclick = () => { fn(); $(id).blur(); }; }; // or the space bar would press it again
 press('keysBtn', () => showKeys($('legend').hidden)); press('keysClose', () => showKeys(false)); press('pauseBtn', () => setPause(!G.userPaused));
@@ -342,6 +333,7 @@ addEventListener('keydown', e => {
   if (k === 'Escape') { if (!$('legend').hidden) { $('legend').hidden = true; if (G.running) setPause(false); } else setPause(!G.userPaused); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return; // leave browser shortcuts alone
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(k)) e.preventDefault();
+  if (k === 'Enter' && document.activeElement?.closest('.gfx')) return; // the button wants it
   if (k === 'Enter' && G.userPaused) { e.preventDefault(); setPause(false); return; }
   const over = G.running && G.player?.dead && G.player.shown;
   if (k === 'Enter') { // a held key must not run through the menu into a new game
@@ -372,9 +364,8 @@ let lastTheme = null, last = performance.now(), prev = last;
 const tmpTop = new THREE.Color(), tmpBot = new THREE.Color();
 
 // the shadow camera moves in whole shadow-map texels, so shadow edges don't crawl as you run
-const TEXEL = 60 / 2048;
 function placeSun(x, z) {
-  const sx = Math.round(x / TEXEL) * TEXEL, sz = Math.round((z - 7) / TEXEL) * TEXEL;
+  const t = texel(), sx = Math.round(x / t) * t, sz = Math.round((z - 7) / t) * t;
   sun.target.position.set(sx, 0, sz); sun.position.set(sx - 13, 24, sz + 9);
   rim.target.position.set(x, 0, z); rim.position.set(x + 6, 9, z - 14);
 }
@@ -584,8 +575,8 @@ function frame(now) {
   if (over) obitFrame(renderer.domElement); // the photo has to be taken before the browser clears the canvas
 }
 // draw one of everything now, both chasers and the lens included, so the opening shot doesn't stall on shaders
-const tidy = warmUp();
-scene.add(warmRides(makeCharacter('frog')), bossRig(), paperMesh(), warmMoon(), warmCombos(), warmFuneral());
+const { tidy, tall } = warmUp(), rides = warmRides(makeCharacter('frog'));
+scene.add(rides, bossRig(), paperMesh(), warmMoon(), warmCombos(), warmFuneral());
 resetRoller(); showBoth();
 lensPass.enabled = true;
 renderer.setRenderTarget(composer.readBuffer); renderer.compile(scene, camera); renderer.setRenderTarget(null);
@@ -594,4 +585,5 @@ G.compile = obj => { const was = renderer.getRenderTarget(); renderer.setRenderT
 composer.render();
 lensPass.enabled = false;
 tidy(); clearScene();
+G.seeThrough = seeThrough; G.inTurn = inTurn; setTimeout(() => warmShaders({ tall, rides }), 50);
 requestAnimationFrame(frame);

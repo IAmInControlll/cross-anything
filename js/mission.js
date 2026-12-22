@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { G, rand, pick, clamp, toast } from './game.js';
 import { plastic, glow, burst, sparks, flash, fireball, sfx } from './fx.js';
-import { cloneVariant } from './bake.js';
+import { cloneVariant, shape } from './bake.js';
 import { asteroidMesh, coinMesh, cow } from './world.js';
 import { makeVehicle } from './vehicles.js';
 import { makeCharacter } from './characters.js';
@@ -62,7 +62,8 @@ function planetModel() {
   const moons = [mesh(new THREE.SphereGeometry(9, 24, 16), olive), mesh(new THREE.SphereGeometry(6, 20, 14), plastic(0xc23a2a, { roughness: 0.4 }))];
   g.add(spin, hoop, air, ...moons); g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.fog = false; o.castShadow = o.receiveShadow = false; } }); g.userData = { spin, moons }; return g;
 }
-let planet = null; // built once, on the first trip
+let world = null;
+export const planet = () => world ??= planetModel(); // built once
 
 const $ = id => document.getElementById(id);
 export function startMission(onDone) {
@@ -74,8 +75,8 @@ export function startMission(onDone) {
   rig.root.scale.setScalar(0.85); rig.root.position.set(0, 0.7 - 0.85 * Math.min(rig.legL?.position.y ?? 0.4, rig.height * 0.42), 0.02); // bottom on the hull, whatever the length of leg
   rig.legL.rotation.set(1.1, 0, -0.5); rig.legR.rotation.set(1.1, 0, 0.5); rig.armL.rotation.x = rig.armR.rotation.x = 1.2; rig.model.rotation.x = -0.25;
   ship.add(rig.root); const bars = steering(rig, ship, true);
-  const flame = mesh(new THREE.ConeGeometry(0.34, 1.7, 14), glow(0xffa02e), 0, 0, 2.5); flame.rotation.x = Math.PI / 2; ship.add(flame);
-  const pizza = planet ??= planetModel(); pizza.position.set(0, 0, -SPEED * LENGTH - R - 30); root.add(pizza);
+  const flame = mesh(shape('Cone', 0.34, 1.7, 14), glow(0xffa02e), 0, 0, 2.5); flame.rotation.x = Math.PI / 2; ship.add(flame);
+  const pizza = planet(); pizza.position.set(0, 0, -SPEED * LENGTH - R - 30); root.add(pizza);
   M = { bars, t: 0, root, base, ship, rig, flame, pizza, x: 0, y: 0, vx: 0, vy: 0, things: [], shots: [], spawn: 0, coins: 2, set: 3.2, fire: 0, hull: HULL, safe: 0, onDone, hits: 0, end: 0 };
   G.mission = true;
   for (let z = -75; z > FAR; z -= rand(2, 4.5)) drift(rand(-13, 13), rand(-7, 7), z); // already in the thick of it

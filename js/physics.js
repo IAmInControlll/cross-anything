@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { G, LANE, rand, pick, laneOf } from './game.js';
 import { plastic, charMat, burst, smoke, sparks, fireball, decal, flash, shockwave, impactStar, sfx, sfxAt, loudness } from './fx.js';
 import { chainHit, addHit } from './combat.js';
-import { variant, bake, setFaded } from './bake.js';
+import { variant, bake, setFaded, shape } from './bake.js';
 import { count, tally } from './record.js';
 
 // Everything that flies: launched vehicles, broken props, debris and ejected drivers.
@@ -124,12 +124,12 @@ const SKIN = [0xf1c27d, 0xe0ac69, 0x8d5524, 0xffdbac, 0xc68642].map(c => plastic
 function driverModel(helmet) {
   const g = new THREE.Group(), shirt = plastic(pick([0xb83a34, 0x2f5a9a, 0xd8a72c, 0x3a7a55, 0xe8e4da, 0xc86a30]));
   const skin = pick(SKIN);
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.3, 4, 10), shirt); body.position.y = 0.55; g.add(body);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10), helmet ? plastic(0xff2a4a) : skin); head.position.y = 0.95; g.add(head);
-  for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), plastic(0xffffff)); e.position.set(s * 0.06, 0.98, -0.14); g.add(e); }
+  const body = new THREE.Mesh(shape('Capsule', 0.17, 0.3, 4, 10), shirt); body.position.y = 0.55; g.add(body);
+  const head = new THREE.Mesh(shape('Sphere', 0.16, 14, 10), helmet ? plastic(0xff2a4a) : skin); head.position.y = 0.95; g.add(head);
+  for (const s of [-1, 1]) { const e = new THREE.Mesh(shape('Sphere', 0.04, 8, 6), plastic(0xffffff)); e.position.set(s * 0.06, 0.98, -0.14); g.add(e); }
   for (const [x, y, m] of [[-0.22, 0.7, shirt], [0.22, 0.7, shirt], [-0.09, 0.32, plastic(0x2a3a5a)], [0.09, 0.32, plastic(0x2a3a5a)]]) {
     const piv = new THREE.Group(); piv.position.set(x, y, 0);
-    const limb = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.26, 4, 8), m); limb.position.y = -0.15; piv.add(limb);
+    const limb = new THREE.Mesh(shape('Capsule', 0.06, 0.26, 4, 8), m); limb.position.y = -0.15; piv.add(limb);
     piv.userData.live = piv.userData.limb = true;
     g.add(piv);
   }

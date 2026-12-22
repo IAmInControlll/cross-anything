@@ -169,3 +169,10 @@ Working name.
 - The game's name
 - Which control layout (a, b or c above)
 - Silly-cartoon or intense-explosions, or both
+
+## Graphics levels and freezes (22 December 2026)
+- `js/gfx.js`: Low, Medium, High (default) and Max, on the menu and the pause screen, saved as `crossanything.gfx`. The table at the top says what each one changes. No level touches traffic or hitboxes.
+- If a computer can't keep up, `watchSpeed` draws fewer pixels, and puts them back if that didn't help.
+- `js/warm.js`: builds the see-through versions of materials while the menu is up. Anything new that turns see-through mid-run should be added there, or the first time will freeze the game.
+- Characters are sculpted a few milliseconds at a time (`inSlices` in `js/characters.js`).
+- `shape()` in `js/bake.js` shares plain shapes. Never bend one it gives you.

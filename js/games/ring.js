@@ -3,7 +3,7 @@ import { G, rand, pick, clamp, toast } from '../game.js';
 import { burst, sparks, impactStar, sfx } from '../fx.js';
 import { cloneVariant } from '../bake.js';
 import { MATTE, GLOSS, LAMP, at, size, group, ball, tube, block, slab, disc, hoop, lathe } from '../kit.js';
-import { makeCharacter } from '../characters.js';
+import { makeCharacter, inSlices, ready, SPECIES_NAMES } from '../characters.js';
 import { poser } from './fight.js';
 import { pat, vicar } from '../wedcast.js';
 import { FINGERS, HAND_NAMES, RINGS, holding, patHand, ringModel } from './hands.js';
@@ -135,8 +135,8 @@ function create(ctx) {
 
 // everybody's hand, one at a time while nobody is running about (a fifth of a second each)
 const queue = [...HAND_NAMES], idle = () => {
-  if (!queue.length) return; if (!G.compile || (G.running && !G.paused && !G.userPaused && !G.player?.dead)) return setTimeout(idle, 500);
-  const k = queue.indexOf(G.player?.species), [name] = queue.splice(max(0, k), 1); G.compile(holding(name)).catch(() => {}).then(() => globalThis.requestIdleCallback ? requestIdleCallback(idle) : setTimeout(idle, 50));
+  if (!queue.length) return; if (!G.compile || ready.size < SPECIES_NAMES.length || (G.running && !G.paused && !G.userPaused && !G.player?.dead)) return setTimeout(idle, 500);
+  const name = queue[max(0, queue.indexOf(G.player?.species))], hand = inSlices(() => holding(name)); if (!hand) return setTimeout(idle, 8); queue.splice(queue.indexOf(name), 1); G.compile(hand).catch(() => {}).then(() => globalThis.requestIdleCallback ? requestIdleCallback(idle) : setTimeout(idle, 50));
 };
 setTimeout(idle, 2500);
 

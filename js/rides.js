@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { G, rand, clamp, groundAt } from './game.js';
 import { plastic, glow, burst, smoke, dust, sfx } from './fx.js';
 import { MATTE, GLOSS, PAINT, at, group, ball, tube, slab, hoop, rod, weld } from './kit.js';
-import { tint } from './bake.js';
+import { tint, shape } from './bake.js';
 import { throwMesh } from './physics.js';
 import { measure } from './run.js';
 import { boardParts } from './park.js';
@@ -635,9 +635,9 @@ export function steering(rig, parent, bars = false) {
   const z = max(min(sz - flat(0.8), belly - 0.1), sz - flat(0.97));
   const wheel = new THREE.Group(), spin = new THREE.Group(), dark = plastic(0x23262b), metal = plastic(0xb8bcc2, { metalness: 0.6 }); wheel.position.set(0, y, z); wheel.rotation.x = -0.5; wheel.add(spin); parent.add(wheel);
   const put = (g, mat, x = 0, yy = 0, zz = 0, rx = 0, rz = 0, to = spin) => { const o = new THREE.Mesh(g, mat); o.position.set(x, yy, zz); o.rotation.set(rx, 0, rz); o.castShadow = true; to.add(o); };
-  if (bars) { put(new THREE.CylinderGeometry(0.03, 0.03, R * 2, 8), metal, 0, 0, 0, 0, PI / 2); for (const i of [-1, 1]) put(new THREE.CylinderGeometry(0.05, 0.05, 0.2, 10), dark, i * R, 0, 0, 0, PI / 2); }
-  else { put(new THREE.TorusGeometry(R, 0.035, 8, 22), dark); for (const a of [0, 2.1, -2.1]) put(new THREE.CylinderGeometry(0.02, 0.02, R, 6), metal, sin(a) * R / 2, -cos(a) * R / 2, 0, 0, a); put(new THREE.SphereGeometry(0.06, 12, 8), metal); }
-  put(new THREE.CylinderGeometry(0.035, 0.045, 0.45, 8), dark, 0, -0.063, -0.215, 1.287, 0, wheel); // the column, down into the dashboard
+  if (bars) { put(shape('Cylinder', 0.03, 0.03, R * 2, 8), metal, 0, 0, 0, 0, PI / 2); for (const i of [-1, 1]) put(shape('Cylinder', 0.05, 0.05, 0.2, 10), dark, i * R, 0, 0, 0, PI / 2); }
+  else { put(shape('Torus', R, 0.035, 8, 22), dark); for (const a of [0, 2.1, -2.1]) put(shape('Cylinder', 0.02, 0.02, R, 6), metal, sin(a) * R / 2, -cos(a) * R / 2, 0, 0, a); put(shape('Sphere', 0.06, 12, 8), metal); }
+  put(shape('Cylinder', 0.035, 0.045, 0.45, 8), dark, 0, -0.063, -0.215, 1.287, 0, wheel); // the column, down into the dashboard
   const rest = [rig.armL, rig.elbowL, rig.armR, rig.elbowR].map(o => o.quaternion.clone()), at = V(), pole = V();
   return { wheel, hold(turn = 0, grip = 1) {
     spin.rotation.z = turn; parent.updateWorldMatrix(true, true);

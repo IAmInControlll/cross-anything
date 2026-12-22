@@ -4,7 +4,7 @@ import { plastic, decal, dust, burst, sfx, sfxAt } from './fx.js';
 import { groundMat } from './textures.js';
 import { makeVehicle, pickVehicleType, makeProp, PROP_SETS, VEHICLES, stock } from './vehicles.js';
 import { launch, blockersInLane } from './physics.js';
-import { bake, cloneVariant, setFaded } from './bake.js';
+import { bake, cloneVariant, setFaded, shape } from './bake.js';
 import { weld } from './kit.js';
 import { arcadeFor } from './minigame.js';
 import { parkLayout, parkGround, railAt, RIDERS, stockPark } from './park.js';
@@ -44,9 +44,9 @@ export const THEMES = [
 const PARTY_MOVERS = { ...WED_MOVERS, ...PIN_MOVERS };
 
 // ---------------- Mesh factories ----------------
-const cap = (r, len, m) => new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 6, 14), m);
-const sph = (r, m) => new THREE.Mesh(new THREE.SphereGeometry(r, 20, 14), m);
-const cyl = (r1, r2, h, m, s = 16) => new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, s), m);
+const cap = (r, len, m) => new THREE.Mesh(shape('Capsule', r, len, 6, 14), m);
+const sph = (r, m) => new THREE.Mesh(shape('Sphere', r, 20, 14), m);
+const cyl = (r1, r2, h, m, s = 16) => new THREE.Mesh(shape('Cylinder', r1, r2, h, s), m);
 const at = (o, x, y, z) => { o.position.set(x, y, z); return o; };
 
 const TIRE = plastic(0x1a1a1a);
@@ -217,7 +217,7 @@ const canvasTex = (w, h, draw, rx = 1, ry = 1) => {
 };
 let _dash;
 const dashMat = () => _dash ??= new THREE.MeshBasicMaterial({ transparent: true, map: canvasTex(64, 8, (x, w, h) => { x.fillStyle = '#fff8d0'; x.fillRect(0, 0, w * 0.5, h); }, WIDE / 3, 1) });
-const bx = (w, h, d, m) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+const bx = (w, h, d, m) => new THREE.Mesh(shape('Box', w, h, d), m);
 const HILL_GEO = new THREE.SphereGeometry(1, 28, 16);
 function hill(color) {
   const r = rand(10, 22), m = new THREE.Mesh(HILL_GEO, plastic(color, { roughness: 0.95 }));
@@ -632,5 +632,5 @@ export function warmUp() {
   for (const type of Object.keys(VEHICLES)) { const v = makeVehicle(type, 1); made[0].group.add(v.mesh); }
   for (const [key, make] of [['skin duck', duck], ['skin cow', cow], ['skin banana', bananaCar]]) made[0].group.add(cloneVariant(key, 1, make)); // for the duck event and the traffic swaps
   made[0].group.add(godHand(), lightShaft(), openHand(), stockPark(), stockWedding(), stockPinball());
-  return () => made.forEach(l => l.dispose());
+  return { tidy: () => made.forEach(l => l.dispose()), tall: made.flatMap(l => l.tall.map(t => t.obj)) };
 }

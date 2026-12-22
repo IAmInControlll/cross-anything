@@ -16,7 +16,15 @@ const both = f => [-1, 1].map(f);
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 const geos = new Map();
-const memo = (key, make) => { if (!geos.has(key)) geos.set(key, make()); return geos.get(key); };
+const memo = (key, make) => { if (!geos.has(key)) { spent(); geos.set(key, make()); built++; } return geos.get(key); };
+// Sculpting everyone takes seconds, so on the menu it is done a few milliseconds at a time. When a slice has used up its
+// time it is abandoned with LATER; everything finished so far is kept, so the next try starts from there.
+const LATER = Symbol('later'); let until = 0, built = 0;
+const spent = () => { if (until && built && performance.now() > until) throw LATER; };
+export function inSlices(make, ms = 5) { // null: not done yet, ask again
+  until = performance.now() + ms; built = 0;
+  try { return make(); } catch (e) { if (e !== LATER) throw e; return null; } finally { until = 0; }
+}
 const kit = (key, build) => cloneVariant('char ' + key, 1, build); // many static bits, one mesh per material
 
 const WHITE = plastic(0xf4f2ea), BLACK = plastic(0x161616, { roughness: 0.5 }), GOLD = plastic(0xffc21a, { metalness: 0.8, roughness: 0.2 });
@@ -45,7 +53,14 @@ const _t = new THREE.Color();
 const dye = (col, hex, t) => col.lerp(_t.set(hex), clamp(t, 0, 1));
 const spots = (x, y, z, f) => sin(x * f + 1.3) * sin(y * f * 1.1 + 0.4) * sin(z * f + 0.7);
 
-function sculpt(prims, { cell = 0.022, k = 0.07, color = 0xffffff, paint, wrap = 0 } = {}) {
+const carving = new Map(); // half-finished sculptures
+function carve(key, prims, opts) {
+  if (!carving.has(key)) carving.set(key, sculpting(prims(), opts));
+  const it = carving.get(key); let r; while (!(r = it.next()).done) { built++; spent(); }
+  carving.delete(key); return r.value;
+}
+function sculpt(prims, opts) { const it = sculpting(prims, opts); let r; while (!(r = it.next()).done); return r.value; }
+function* sculpting(prims, { cell = 0.022, k = 0.07, color = 0xffffff, paint, wrap = 0 } = {}) {
   const dist = (x, y, z) => {
     let d = 9;
     for (const p of prims) {
@@ -60,13 +75,13 @@ function sculpt(prims, { cell = 0.022, k = 0.07, color = 0xffffff, paint, wrap =
   for (let i = 0; i < 3; i++) { lo[i] -= cell * 2.5; hi[i] += cell * 2.5; }
   const nx = Math.ceil((hi[0] - lo[0]) / cell) + 1, ny = Math.ceil((hi[1] - lo[1]) / cell) + 1, nz = Math.ceil((hi[2] - lo[2]) / cell) + 1;
   const sx = 1, sy = nx, sz = nx * ny, F = new Float32Array(nx * ny * nz), id = new Int32Array(F.length).fill(-1);
-  for (let c = 0, n = 0; c < nz; c++) for (let b = 0; b < ny; b++) for (let a = 0; a < nx;) {
+  for (let c = 0, n = 0; c < nz; c++) for (let b = 0; b < ny; b++, yield) for (let a = 0; a < nx;) {
     const d = dist(lo[0] + a * cell, lo[1] + b * cell, lo[2] + c * cell);
     for (let skip = max(1, Math.floor(abs(d) * 0.45 / cell)); skip-- && a < nx; a++) F[n++] = d; // nothing to see this far from the surface
   }
   const pos = [], nor = [], col = [], idx = [], g = [0, 0, 0], tint = new THREE.Color(), base = new THREE.Color(color), e = 0.004;
   const colours = prims.map(p => p.c === undefined ? base : new THREE.Color(p.c));
-  for (let c = 0; c < nz - 1; c++) for (let b = 0; b < ny - 1; b++) for (let a = 0; a < nx - 1; a++) {
+  for (let c = 0; c < nz - 1; c++) for (let b = 0; b < ny - 1; b++, yield) for (let a = 0; a < nx - 1; a++) {
     const n = a + b * sy + c * sz;
     let X = 0, Y = 0, Z = 0, hits = 0;
     const edge = (i, j, ox, oy, oz, ax) => {
@@ -119,7 +134,7 @@ function sculpt(prims, { cell = 0.022, k = 0.07, color = 0xffffff, paint, wrap =
   }
   return geo;
 }
-const blob = (key, prims, opts, mat = PAINT) => new THREE.Mesh(memo('blob ' + key, () => sculpt(prims(), opts)), mat);
+const blob = (key, prims, opts, mat = PAINT) => new THREE.Mesh(memo('blob ' + key, () => carve(key, prims, opts)), mat);
 
 // ---------------- Simple parts ----------------
 const sph = (r, m) => new THREE.Mesh(memo('sph' + r, () => new THREE.SphereGeometry(r, 24, 16)), m);
@@ -424,7 +439,9 @@ function frog() {
 }
 
 // Real fur: a stack of see-through copies of the skin, each a little further out, with strands cut from noise.
-const FUR_LAYERS = 11;
+const MOST_FUR = 20, furs = []; let layers = 11;
+const comb = g => { const a = g.attributes.shell; for (let i = 0; i < MOST_FUR; i++) a.array[i] = (i + 1) / layers; a.needsUpdate = true; g.instanceCount = layers; };
+export function setFur(n) { layers = n; furs.forEach(comb); }
 const fuzzMat = len => memo('fuzz' + len, () => {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
   m.onBeforeCompile = s => {
@@ -443,7 +460,7 @@ const fuzzMat = len => memo('fuzz' + len, () => {
 function fuzzy(mesh, len = 0.035) {
   const g = memo('fuzz ' + mesh.geometry.uuid, () => {
     const o = new THREE.InstancedBufferGeometry(); o.index = mesh.geometry.index; for (const k of ['position', 'normal', 'color']) o.setAttribute(k, mesh.geometry.attributes[k]);
-    o.setAttribute('shell', new THREE.InstancedBufferAttribute(Float32Array.from({ length: FUR_LAYERS }, (_, i) => (i + 1) / FUR_LAYERS), 1)); o.instanceCount = FUR_LAYERS;
+    o.setAttribute('shell', new THREE.InstancedBufferAttribute(new Float32Array(MOST_FUR), 1)); comb(o); furs.push(o);
     return o;
   });
   const f = new THREE.Mesh(g, fuzzMat(len)); f.userData.fuzz = true; mesh.add(f);
@@ -1193,13 +1210,21 @@ export const makeCharacter = name => SPECIES[name]();
 // sculpt everyone while the browser is idle, so the first press of S does not hitch
 // in a random order, because S picks from whoever is ready
 const warm = shuffle(SPECIES_NAMES);
-const warmNext = () => {
-  if (G.running && !G.paused && !G.userPaused && !G.player?.dead) return setTimeout(warmNext, 400); // sculpting takes up to half a second: never mid-run
-  if (!G.compile) return setTimeout(warmNext, 100); // main.js is still setting up
-  const name = warm.shift(); if (!name) return;
-  G.compile(makeCharacter(name).root).catch(() => {}).then(() => { ready.add(name); globalThis.requestIdleCallback?.(warmNext); });
+const ghosts = []; // their see-through versions come second: being able to press S matters more
+const warmNext = async () => {
+  if (!G.compile) return setTimeout(warmNext, 30); // main.js is still setting up
+  const busy = G.running && !G.paused && !G.userPaused && !G.player?.dead; // mid-run it only gets the odd couple of milliseconds
+  const name = warm[0];
+  if (!name) {
+    const o = ghosts.shift(); if (!o) return;
+    if (busy) { ghosts.unshift(o); return setTimeout(warmNext, 400); }
+    await G.inTurn(G.seeThrough(o)).catch(() => {}); return setTimeout(warmNext, 8);
+  }
+  const rig = inSlices(() => makeCharacter(name), busy ? 1.5 : 7); if (!rig) return setTimeout(warmNext, busy ? 12 : 1);
+  warm.shift(); const parts = [rig.root, rig.pet].filter(Boolean); ghosts.push(...parts);
+  Promise.all(parts.map(o => G.compile(o))).catch(() => {}).then(() => ready.add(name)); setTimeout(warmNext, 8);
 };
-globalThis.requestIdleCallback?.(warmNext);
+setTimeout(warmNext, 0);
 export { sculpt, rod, ball };
 export { pigeon, pigeonSkin, fuzzy, FUR, plumes }; // for the close-up hands in games/hands.js
 export { at, grp, both, smooth, memo, kit, dye, blob, sph, taper, lathe, box, ring, bead, turn, size, sole, addEyes, biped, finish, detail, field, skinAt }; // for heroes.js

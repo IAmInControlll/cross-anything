@@ -38,6 +38,12 @@ export function variant(key, n, make) {
 }
 export const cloneVariant = (key, n, make) => variant(key, n, () => bake(make())).clone(true);
 
+// Plain shapes, made once per size and shared. Never bend the one you get: it belongs to everybody.
+const shapes = new Map();
+export function shape(kind, ...size) {
+  const key = kind + size; if (!shapes.has(key)) shapes.set(key, new THREE[kind + 'Geometry'](...size)); return shapes.get(key);
+}
+
 // Give every vertex of a geometry one colour (for merged crowds, grass and flowers).
 const _c = new THREE.Color();
 export function tint(geo, color) {

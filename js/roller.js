@@ -94,6 +94,7 @@ export function resetRoller() {
   U.c.value.set(0, 0, z); cloud.position.y = bills.position.y = 0;
 }
 
+export const chasers = () => [cloud, bills];
 export function showBoth() { cloud.visible = bills.visible = true; } // for warming up
 const lead = (dt, o) => { if (taxed) bills.move(dt, o); else moveReaper(reaper, dt, o); };
 

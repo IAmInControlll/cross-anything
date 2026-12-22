@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { G, LANE, rand, pick, laneOf, groundAt, toast, shuffle } from './game.js';
+import { shape } from './bake.js';
 import { plastic, glow, burst, sfx, sfxAt, loudness, flash, decal } from './fx.js';
 import { makeCharacter, ready, SPECIES_NAMES } from './characters.js';
 import { duck, cow, bananaCar } from './world.js';
@@ -101,9 +102,9 @@ export const ACTIONS = {
     const t = nearestMover(25);
     if (!t) { toast('NO TARGET. ANVIL SAD.'); return false; }
     const anvil = new THREE.Group(), iron = plastic(0x3a3f48, { metalness: 0.8 });
-    anvil.add(at(new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.4, 0.8), iron), 0, 0.6, 0));
-    anvil.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.5, 0.6), iron), 0, 0.2, 0));
-    anvil.add(at(new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.7, 4), iron), 0.9, 0.6, 0).rotateZ(-Math.PI / 2));
+    anvil.add(at(new THREE.Mesh(shape('Box', 1.4, 0.4, 0.8), iron), 0, 0.6, 0));
+    anvil.add(at(new THREE.Mesh(shape('Box', 0.6, 0.5, 0.6), iron), 0, 0.2, 0));
+    anvil.add(at(new THREE.Mesh(shape('Cone', 0.4, 0.7, 4), iron), 0.9, 0.6, 0).rotateZ(-Math.PI / 2));
     t.l.group.add(anvil);
     let y = 18;
     sfx.whoosh();
@@ -162,9 +163,9 @@ export const ACTIONS = {
           if (hit || drown) {
             sfxAt(pos).splat(); count('lost'); funeralFor(pos, clones);
             const stone = new THREE.Group();
-            stone.add(at(new THREE.Mesh(new THREE.CapsuleGeometry(0.25, 0.3, 4, 10), plastic(0x9a9aa8)), 0, 0.4, 0));
-            stone.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.3, 0.06), plastic(0x444444)), 0, 0.5, -0.24));
-            stone.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.06, 0.06), plastic(0x444444)), 0, 0.55, -0.24));
+            stone.add(at(new THREE.Mesh(shape('Capsule', 0.25, 0.3, 4, 10), plastic(0x9a9aa8)), 0, 0.4, 0));
+            stone.add(at(new THREE.Mesh(shape('Box', 0.06, 0.3, 0.06), plastic(0x444444)), 0, 0.5, -0.24));
+            stone.add(at(new THREE.Mesh(shape('Box', 0.2, 0.06, 0.06), plastic(0x444444)), 0, 0.55, -0.24));
             // the tombstone stays on the next safe spot of ground
             stone.position.set(pos.x, groundAt(pos.x, pos.z), pos.z);
             G.scene.add(stone);
@@ -183,7 +184,7 @@ export const ACTIONS = {
 
   f: { name: 'Fireball', desc: 'you burp a fireball. Cars explode.', run() {
     const dir = facing();
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.4, 16, 12), glow(0xff7a10));
+    const ball = new THREE.Mesh(shape('Sphere', 0.4, 16, 12), glow(0xff7a10));
     flash(P().pos, 0xff7a10, 40); // borrowed from a fixed pool: adding a light would make every material recompile
     const pos = P().pos.clone().add(new THREE.Vector3(0, 1.2 * P().scale, 0)).addScaledVector(dir, 0.6);
     ball.position.copy(pos);
@@ -218,8 +219,8 @@ export const ACTIONS = {
     if (P().has('jetpack')) { P().buffs.set('jetpack', 0); return; }
     buff('jetpack', rand(6, 10));
     const bottle = new THREE.Group();
-    bottle.add(new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.5, 4, 12), plastic(0x2fbf4a, { transparent: true, opacity: 0.7 })));
-    bottle.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.1), plastic(0xff2a2a)), 0, -0.45, 0));
+    bottle.add(new THREE.Mesh(shape('Capsule', 0.16, 0.5, 4, 12), plastic(0x2fbf4a, { transparent: true, opacity: 0.7 })));
+    bottle.add(at(new THREE.Mesh(shape('Cylinder', 0.07, 0.07, 0.1), plastic(0xff2a2a)), 0, -0.45, 0));
     bottle.position.set(0, 1, 0.4); bottle.rotation.x = 0.2;
     P().rig.root.add(bottle);
     sfx.whoosh(); toast('SODA POWER');
@@ -288,7 +289,7 @@ export const ACTIONS = {
             landed = 0.01; c.position.y = low; c.rotation.set(0, rand(0, 6), 0);
             sfxAt(target).boom(); G.camShake = Math.max(G.camShake, 0.5 * loudness(target)); setTimeout(() => sfxAt(target)[cry](), 400); c.userData.creature = ducks ? 'cow-duck' : 'cow';
             burst(target.clone().setY(0.3), { color: 0x8a6a4a, count: 20 });
-            const crater = new THREE.Mesh(new THREE.CircleGeometry(1.4, 16), new THREE.MeshBasicMaterial({ color: 0x2a1a10 }));
+            const crater = new THREE.Mesh(shape('Circle', 1.4, 16), new THREE.MeshBasicMaterial({ color: 0x2a1a10 }));
             crater.rotation.x = -Math.PI / 2; crater.position.copy(target).setY(0.03 + low);
             G.scene.add(crater); setTimeout(() => G.scene.remove(crater), 10000);
             for (const { m, l } of moversNear(target, 2)) punt(m, l);
@@ -359,9 +360,9 @@ export const ACTIONS = {
     if (ballOn) { ballOn = false; return; }
     ballOn = true; sfx.thud(); toast('WRECKING BALL');
     const iron = plastic(0x3a3f48, { metalness: 0.7 }), ball = new THREE.Group(), links = [];
-    ball.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.95, 24, 16), iron), 0, 0.95, 0));
+    ball.add(at(new THREE.Mesh(shape('Sphere', 0.95, 24, 16), iron), 0, 0.95, 0));
     ball.traverse(o => { o.castShadow = true; });
-    for (let i = 0; i < 9; i++) { const l = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.04, 6, 12), iron); links.push(l); G.scene.add(l); }
+    for (let i = 0; i < 9; i++) { const l = new THREE.Mesh(shape('Torus', 0.13, 0.04, 6, 12), iron); links.push(l); G.scene.add(l); }
     G.scene.add(ball);
     let a = P().yaw, r = 0.5, spin = 2; const pos = new THREE.Vector3(), hit = new Map();
     const strike = (key, fn) => { if ((hit.get(key) ?? -1) < G.time) { hit.set(key, G.time + 0.6); fn(); } };
@@ -404,10 +405,10 @@ export const ACTIONS = {
     if (!toggleG('freeze')) return toast('TIME RESUMES');
     toast('TIME STOP'); sfx.rewind();
     const pg = new THREE.Group(), grey = plastic(0x8a8f9c);
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12), grey); body.scale.set(0.8, 0.8, 1.2); pg.add(at(body, 0, 0.35, 0));
-    const head = at(new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 10), plastic(0x6a7aa0)), 0, 0.65, -0.25); pg.add(head);
-    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.12, 6), plastic(0x333333)); beak.rotation.x = -Math.PI / 2; head.add(at(beak, 0, 0, -0.18));
-    for (const x of [-0.1, 0.1]) pg.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.2), plastic(0xe08a9a)), x, 0.08, 0));
+    const body = new THREE.Mesh(shape('Sphere', 0.3, 16, 12), grey); body.scale.set(0.8, 0.8, 1.2); pg.add(at(body, 0, 0.35, 0));
+    const head = at(new THREE.Mesh(shape('Sphere', 0.15, 14, 10), plastic(0x6a7aa0)), 0, 0.65, -0.25); pg.add(head);
+    const beak = new THREE.Mesh(shape('Cone', 0.04, 0.12, 6), plastic(0x333333)); beak.rotation.x = -Math.PI / 2; head.add(at(beak, 0, 0, -0.18));
+    for (const x of [-0.1, 0.1]) pg.add(at(new THREE.Mesh(shape('Cylinder', 0.02, 0.02, 0.2), plastic(0xe08a9a)), x, 0.08, 0));
     const pos = P().pos.clone().add(new THREE.Vector3(-8, 0, -3));
     pg.rotation.y = -Math.PI / 2; pg.userData.creature = 'pigeon';
     G.scene.add(pg);

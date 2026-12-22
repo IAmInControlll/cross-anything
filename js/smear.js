@@ -27,6 +27,7 @@ const MAT = new THREE.ShaderMaterial({
       gl_FragColor = vec4(tint * (0.75 + 0.5 * nrm.y + 0.2 * d) + vec3(1.1) * shine, clamp(d * thick + shine * 0.7 + rim * 0.12, 0., 0.94));
     }`,
 });
+export const smearSheet = () => new THREE.Mesh(GEO, MAT); // for warming up
 let mesh = null;
 const up = new THREE.Vector3(), dir = new THREE.Vector3();
 // lens: where the feet first stuck. slid: how far down they have gone since.

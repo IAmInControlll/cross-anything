@@ -29,22 +29,22 @@ class Pool {
     this.life = new Float32Array(cap); this.max = new Float32Array(cap);
     this.size = new Float32Array(cap); this.grav = new Float32Array(cap);
     this.drag = new Float32Array(cap); this.grow = new Float32Array(cap);
-    this.next = 0;
+    this.next = 0; this.lim = cap;
     const zero = new THREE.Matrix4().makeScale(0, 0, 0);
     for (let i = 0; i < cap; i++) { this.mesh.setMatrixAt(i, zero); this.mesh.setColorAt(i, new THREE.Color(1, 1, 1)); }
   }
   spawn(pos, vel, { life, size, gravity, drag, grow, color }) {
-    const i = this.next; this.next = (i + 1) % this.cap;
+    const i = this.next % this.lim; this.next = i + 1;
     this.p.set([pos.x, pos.y, pos.z], i * 3); this.v.set([vel.x, vel.y, vel.z], i * 3);
     this.life[i] = this.max[i] = life; this.size[i] = size; this.grav[i] = gravity; this.drag[i] = drag; this.grow[i] = grow;
     this.mesh.setColorAt(i, _c.set(color));
     this.mesh.instanceColor.needsUpdate = true;
   }
   update(dt) {
-    const { p, v, life, max, size } = this;
+    const { p, v, life, max, size } = this; let top = 0; // only draw as far as the last live one
     for (let i = 0; i < this.cap; i++) {
       if (life[i] <= 0) continue;
-      life[i] -= dt;
+      life[i] -= dt; top = i + 1;
       const k = i * 3;
       v[k + 1] += this.grav[i] * dt;
       const d = Math.exp(-this.drag[i] * dt);
@@ -57,9 +57,10 @@ class Pool {
       _m.makeScale(s, s, s).setPosition(p[k], p[k + 1], p[k + 2]);
       this.mesh.setMatrixAt(i, _m);
     }
-    this.mesh.instanceMatrix.needsUpdate = true;
+    this.mesh.count = top; if (top) this.mesh.instanceMatrix.needsUpdate = true;
   }
 }
+export function setBits(n) { for (const p of [glowPool, solidPool]) p.lim = n; }
 const _c = new THREE.Color(), _m = new THREE.Matrix4(), _v = new THREE.Vector3();
 // Smoke and dust: soft camera-facing puffs instead of solid balls.
 class Puffs {

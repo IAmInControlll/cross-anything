@@ -15,7 +15,7 @@ const near = (pos, r) => G.world.allMovers().filter(({ m, l }) => l.lethal && Ma
 // ---------- hamster ball ----------
 const BALL = 1.22;
 let ballModel = null;
-function hamsterBall() {
+export function ballShell() {
   if (!ballModel) {
     const clear = plastic(0xbfe8ff, { transparent: true, opacity: 0.2, roughness: 0.15, clearcoat: 1, depthWrite: false }), band = plastic(0xff7a2e, { transparent: true, opacity: 0.75, roughness: 0.4 }), dark = plastic(0x2b4a5a, { transparent: true, opacity: 0.55, roughness: 0.6 });
     ballModel = new THREE.Group();
@@ -63,7 +63,7 @@ export function numberKeys({ add, toggle, toggleG, facing, getOff, run }) {
     1: { name: 'Hamster ball', desc: 'roll about in a giant plastic ball. Traffic bounces you around like a pinball, and it floats.', run() {
       if (!toggle('ball')) { sfx.glass(); toast('POP'); return; }
       getOff(); toast('HAMSTER BALL'); sfx.jump();
-      const p = P(), g = hamsterBall(), roll = new THREE.Quaternion(), step = new THREE.Quaternion(), axis = V(), was = p.pos.clone(); let vy = 0;
+      const p = P(), g = ballShell(), roll = new THREE.Quaternion(), step = new THREE.Quaternion(), axis = V(), was = p.pos.clone(); let vy = 0;
       G.scene.add(g);
       add({ obj: g, update() {
         const s = p.rig.root.scale.y || 1, dx = p.pos.x - was.x, dz = p.pos.z - was.z, d = Math.hypot(dx, dz);

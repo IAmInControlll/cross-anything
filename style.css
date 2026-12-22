@@ -37,6 +37,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:'Lili
 #overlay h1{font-size:clamp(96px,17vw,270px);line-height:.86;margin:0;color:var(--green);-webkit-text-stroke-width:18px;transform:rotate(-3deg);transform-origin:left}
 #overlay p{font-size:24px;margin:30px 0 6px;color:var(--cream)}
 .how.keyhint{display:grid;grid-template-columns:auto auto;gap:10px 34px;margin-top:30px;padding:16px 24px 18px;border-radius:14px;background:#17201acc;font-size:22px}.how span{display:grid;grid-template-columns:3.9em auto;gap:0}
+.gfx.keyhint{align-items:center;gap:4px;margin-top:18px;font-size:22px}.gfx span{margin-right:10px}
+.gfx button{margin:0;padding:6px 13px 7px;border-radius:10px;font-size:22px;color:#e8dfc4;paint-order:inherit;-webkit-text-stroke:inherit}.gfx button:hover{color:#fff}.gfx button:active{transform:scale(.96)}
+.gfx button[aria-pressed=true]{background:var(--gold);color:var(--ink);-webkit-text-stroke:0}
 #dead,#pause{align-items:center;justify-content:center;text-align:center;background:radial-gradient(#17201a66,#17201ad9)}
 #dead{animation:fade .25s}
 #dead h1,#pause h1{font-size:clamp(56px,9vw,130px);line-height:1;margin:0;color:#ff5a3c;-webkit-text-stroke-width:16px;transform:rotate(-3deg);animation:slam .35s cubic-bezier(.2,.9,.3,1)}
