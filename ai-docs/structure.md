@@ -87,6 +87,8 @@ Roads, river, pizza, Olympics, subway, lava and space are built in `js/world.js`
 | `js/park.js` | Skate Park: hills, ramps, rails, skaters |
 | `js/wedding.js`, `js/wedcast.js` | The Wedding, and its guests |
 | `js/pinball.js` | The Pinball Machine |
+| `js/piano.js` | Big Dave’s Small Piano: the keys that play, what drives on it, piano sounds |
+| `js/pianodata.js` | names, colours and floors for it |
 | `js/office.js`, `js/boss.js`, `js/paper.js` | Office, the floating boss, loose paper |
 | `js/market.js` | Supermarket |
 | `js/airport.js`, `js/flatpakk.js`, `js/shopfolk.js` | Airport, FLATPÅKK, and the people in both |
@@ -111,6 +113,7 @@ Roads, river, pizza, Olympics, subway, lava and space are built in `js/world.js`
 | `js/games/chair.js` | chair, desk or bookshelf, in FLATPÅKK |
 | `js/games/operation.js` | The Operation, in the waiting room |
 | `js/games/parking.js` | Parallel Parking, at the gas station |
+| `js/games/piano.js`, `js/games/tunes.js` | Dave’s Recital, in the piano; and its tunes and rules |
 | `js/games/exit.js` | The Way Out, in the backrooms |
 | `js/games/sit.js` | sits any character on something |
 | `js/mission.js` | Space Delivery, the rocket |

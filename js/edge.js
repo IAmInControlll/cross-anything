@@ -26,6 +26,7 @@ const STYLES = {
   airport: () => [at(slab(0.1, 0.9, 1.9, 0xbfd6dc, GLOSS, 0.02), 0, 0.5, 0), at(tube(0.06, 0.06, 2, STEEL, GLOSS), 0, 1, 0, PI / 2), at(block(0.2, 0.08, 2, 0x5a636a), 0, 0.04, 0)],
   flatpakk: () => [at(slab(0.14, 1.3, 1.98, 0xd9b27c, MATTE, 0.02), 0, 0.65, 0), at(block(0.18, 0.1, 1.98, 0x2458a6), 0, 1.32, 0)],
   ward: () => [at(slab(0.14, 1.05, 1.98, 0xdfe9dc, MATTE, 0.02), 0, 0.53, 0), at(tube(0.06, 0.06, 2, 0x2c7a58, GLOSS), -0.14, 0.82, 0, PI / 2)],
+  piano: () => [at(slab(0.5, 0.75, 2, 0x2a1a18, GLOSS, 0.06), 0.15, 0.36, 0), at(block(0.1, 0.05, 2, 0xd8a840, GLOSS), 0.02, 0.75, 0)], // the wooden cheek at the end of the keys
   services: () => [at(slab(0.1, 0.32, 2, 0x9aa2ac, GLOSS, 0.03), 0, 0.62, 0), at(block(0.12, 0.07, 2, 0x6d7580), 0, 0.62, 0), at(tube(0.07, 0.07, 0.7, 0x6d7580), 0.1, 0.35, 0), at(ball(0.07, 0xffb04a, LAMP, 8, 6), -0.07, 0.62, 0)],
 };
 const post = () => group(...[-0.95, 0.95].flatMap(z => [at(tube(0.09, 0.1, 0.9, WHITE), 0, 0.45, z), at(tube(0.1, 0.105, 0.2, RED), 0, 0.72, z), at(tube(0.1, 0.105, 0.2, RED), 0, 0.3, z)]));

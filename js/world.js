@@ -22,6 +22,8 @@ import { AIRPORT, LOOKS as AIR_LOOKS, MOVERS as AIR_MOVERS, stockAirport } from 
 import { FLATPAKK, LOOKS as FLAT_LOOKS, MOVERS as FLAT_MOVERS, stockFlatpakk } from './flatpakk.js';
 import { WARD, THEATRE, LOOKS as WARD_LOOKS, MOVERS as WARD_MOVERS, stockWard } from './ward.js';
 import { SERVICES, SPACE_ROW, NIGHT_LOOKS, NIGHT_MOVERS, stockServices } from './services.js';
+import { PIANO, LOOKS as PIANO_LOOKS, MOVERS as PIANO_MOVERS, stockPiano } from './piano.js';
+import { NAME as PIANO_NAME, PLAY as PIANO_ROW } from './pianodata.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { nextSegment, thinType, thinLane } from './quiet.js';
 
@@ -46,6 +48,7 @@ export const THEMES = [
   // these two are built by their own files (kit), lanes included. At the altar you play the ring game; get it on and you leave married
   { name: 'THE WEDDING', gentle: true, len: 28, skyTop: 0x86b0d4, skyBot: 0xf8e6dc, ground: 0xefe3d2, tex: 'carpet', hazard: { rice: 3, cork: 2, cake: 2, scoot: 2, dance: 3 }, groundRatio: 0.36, altar: ALTAR, decor: 'wedding', kit: WEDDING },
   { name: 'THE PINBALL MACHINE', gentle: true, len: 28, skyTop: 0x3a2a3a, skyBot: 0xc98a5a, ground: 0x234a63, tex: 'playfield', hazard: { bumper: 3, flipper: 2, chrome: 4, drain: 2 }, groundRatio: 0.3, decor: 'pinball', kit: PINBALL },
+  { name: PIANO_NAME, gentle: true, len: 28, skyTop: 0x5a2a34, skyBot: 0xe0a878, ground: 0x1d1a1e, tex: 'lacquer', hazard: { hammers: 3, ticks: 2, stools: 3 }, groundRatio: 0.42, play: PIANO_ROW, decor: 'piano', kit: PIANO, mood: { fog: [46, 190], sun: 1.75, sunColor: 0xffdcb0, hemi: 0.5, rim: 0.8, shine: 0.26 } },
   // your boss (boss.js) hands out typing jobs here
   { name: 'OFFICE', len: 30, skyTop: 0xc9ccc4, skyBot: 0xe6e4d6, ground: 0x57707a, tex: 'officecarpet', hazard: { corridor: 4, race: 1 }, groundRatio: 0.36, indoors: true, boss: true, furnish: furnishOffice, decor: 'office' },
   { name: 'SUPERMARKET', gentle: true, len: 26, skyTop: 0xdfe6e2, skyBot: 0xf6f1e0, ground: 0xefe8d6, tex: 'lino', hazard: { trolley: 5, belt: 3, scan: 2 }, groundRatio: 0.34, indoors: true, tannoy: true, tills: true, furnish: furnishMarket, decor: 'market' },
@@ -58,7 +61,7 @@ export const THEMES = [
   { name: 'THE WAITING ROOM', gentle: true, len: 28, skyTop: 0xc4d8c6, skyBot: 0xe2ecdc, ground: 0xc4d6c1, tex: 'wardlino', hazard: { bedlane: 4, wheelies: 3, mopped: 2, tealane: 2 }, groundRatio: 0.36, altar: THEATRE, indoors: true, decor: 'ward', kit: WARD, mood: { fog: [34, 120], sun: 1.75, sunColor: 0xf0ffe6, hemi: 0.85, rim: 0.7 } },
   { name: 'EARLY MORNING GAS STATION', len: 26, skyTop: 0x161c26, skyBot: 0x3a4552, ground: 0x30353f, tex: 'wettarmac', hazard: { slip: 4, hgv: 1 }, groundRatio: 0.55, altar: SPACE_ROW, indoors: true, decor: 'services', kit: SERVICES, mood: { fog: [2, 21], sun: 0.5, sunColor: 0x9db6e8, hemi: 0.34, rim: 0.75, shine: 0.16, hush: 0.45 } },
 ];
-const PARTY_MOVERS = { ...WED_MOVERS, ...PIN_MOVERS, ...AIR_MOVERS, ...FLAT_MOVERS, ...WARD_MOVERS, ...NIGHT_MOVERS };
+const PARTY_MOVERS = { ...WED_MOVERS, ...PIN_MOVERS, ...AIR_MOVERS, ...FLAT_MOVERS, ...WARD_MOVERS, ...NIGHT_MOVERS, ...PIANO_MOVERS };
 
 // ---------------- Mesh factories ----------------
 const cap = (r, len, m) => new THREE.Mesh(shape('Capsule', r, len, 6, 14), m);
@@ -274,7 +277,7 @@ const LANE_LOOK = {
   asteroid: { tex: 'moon', kind: 'asteroid', lethal: true, tint: 0x70708c },
   skate: { tex: 'skatelane', kind: 'skater', lethal: true },
   sweep: { tex: 'skatelane', kind: 'sweeper', lethal: true },
-  ...WED_LOOKS, ...PIN_LOOKS, ...BACK_LOOKS, ...AIR_LOOKS, ...FLAT_LOOKS, ...WARD_LOOKS, ...NIGHT_LOOKS,
+  ...WED_LOOKS, ...PIN_LOOKS, ...BACK_LOOKS, ...AIR_LOOKS, ...FLAT_LOOKS, ...WARD_LOOKS, ...NIGHT_LOOKS, ...PIANO_LOOKS,
   corridor: { tex: 'corridor', kind: 'chair', lethal: true },
   race: { tex: 'corridor', kind: 'race', lethal: true, tint: 0xd9b28a },
   trolley: { tex: 'shopfloor', kind: 'trolley', lethal: true },
@@ -662,7 +665,7 @@ export async function warmUp(breathe, early) {
   for (const type of Object.keys(VEHICLES)) { const v = makeVehicle(type, 1); made[0].group.add(v.mesh); }
   await breathe(77);
   for (const [key, make] of [['skin duck', duck], ['skin cow', cow], ['skin banana', bananaCar]]) made[0].group.add(cloneVariant(key, 1, make)); // for the duck event and the traffic swaps
-  for (const [i, make] of [lightShaft, stockPark, stockWedding, stockPinball, stockBack, stockAirport, stockFlatpakk, stockWard, stockServices].entries()) { made[0].group.add(make()); await breathe(78 + i * 1.5); }
+  for (const [i, make] of [lightShaft, stockPark, stockWedding, stockPinball, stockBack, stockAirport, stockFlatpakk, stockWard, stockServices, stockPiano].entries()) { made[0].group.add(make()); await breathe(78 + i * 1.5); }
   early(made[0].group);
   return { tidy: () => made.forEach(l => l.dispose()), tall: made.flatMap(l => l.tall.map(t => t.obj)) };
 }

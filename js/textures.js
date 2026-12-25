@@ -4,6 +4,7 @@ import { PARTY_FLOORS, PARTY_TILES } from './partytextures.js';
 import { BACK_FLOORS, BACK_TILES } from './backtextures.js';
 import { SHOP_FLOORS, SHOP_TILES } from './shoptextures.js';
 import { NIGHT_FLOORS, NIGHT_TILES } from './nightfloors.js';
+import { PIANO_FLOORS, PIANO_TILES } from './pianodata.js';
 
 // Ground surfaces. Fine detail comes from small tiled canvases laid out in world space; big soft
 // patches of light and dark are added in the shader so the tiling never shows.
@@ -154,9 +155,9 @@ function worldSpace(m, key, tile, colour, emissive = '') {
 }
 
 // how strongly each surface varies over distance, and how many metres one tile covers
-Object.assign(DRAW, PARTY_FLOORS, BACK_FLOORS, SHOP_FLOORS, NIGHT_FLOORS);
+Object.assign(DRAW, PARTY_FLOORS, BACK_FLOORS, SHOP_FLOORS, NIGHT_FLOORS, PIANO_FLOORS);
 const SURFACE = {
-  ...PARTY_TILES, ...BACK_TILES, ...SHOP_TILES, ...NIGHT_TILES,
+  ...PARTY_TILES, ...BACK_TILES, ...SHOP_TILES, ...NIGHT_TILES, ...PIANO_TILES,
   asphalt: { tile: 7, vary: 0.2 }, grass: { tile: 6, vary: 0.34 }, concrete: { tile: 4, vary: 0.14 }, skate: { tile: 6, vary: 0.1 }, skatelane: { tile: 6, vary: 0.1 }, gravel: { tile: 4, vary: 0.2 },
   track: { tile: 5, vary: 0.12 }, rock: { tile: 6, vary: 0.4 }, moon: { tile: 9, vary: 0.25 }, cheese: { tile: 6, vary: 0.2 },
   officecarpet: { tile: 4, vary: 0.08 }, corridor: { tile: 5, vary: 0.05 }, lino: { tile: 4, vary: 0.04 }, shopfloor: { tile: 5, vary: 0.05 }, belt: { tile: 3, vary: 0.04 }, scan: { tile: 2, vary: 0.03 },

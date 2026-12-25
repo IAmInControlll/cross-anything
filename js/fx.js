@@ -391,6 +391,8 @@ const TRACKS = {
   OLYMPICS: { bpm: 132, root: 48, scale: [0, 2, 4, 5, 7, 9, 11], bass: '0.0.4.4.5.5.4.4.', lead: ['7...7.7.9...7...', '9...11..13......', '7...7.7.9...11..', '13..11..9...7...'], wave: 'sawtooth' },
   'THE BIG MATCH': { bpm: 124, root: 43, scale: [0, 2, 4, 5, 7, 9, 11], bass: '0...0.0.3...4.4.', lead: ['7.7.9.9.11..9...', '7.7.9.9.7.......', '11..11..9.9.7...', '4.5.7...7.......'], wave: 'square' },
   'THE WEDDING': { bpm: 118, root: 48, scale: [0, 2, 4, 5, 7, 9, 11], bass: '0...4.0.3...4.4.', lead: ['4..4.4.7....7.8.', '9..8.7.8........', '4..4.4.7....9.11', '10.9.8.7........'], wave: 'triangle' },
+  // the floor plays the tune in there, so this is only somebody's left hand, a long way off
+  'BIG DAVE\u2019S SMALL PIANO': { bpm: 72, bare: true, root: 48, scale: [0, 2, 4, 5, 7, 9, 11], bass: '0.......4.......', lead: ['................', '........4.......', '................', '........2.......'], wave: 'sine' },
   'THE PINBALL MACHINE': { bpm: 148, root: 41, scale: [0, 3, 5, 6, 7, 10], bass: '0.0.3.0.2.0.5.4.', lead: ['6.8.6.9.8.6.....', '6.8.6.9.11..9...', '12..11.9.8.9.8..', '6...4.5.6.......'], wave: 'square' },
   // a slow, sorry little waltz for whoever is sliding down the screen
   DEATH: { bpm: 66, soft: true, root: 45, scale: [0, 2, 3, 5, 7, 8, 11], bass: '0.....4.....2...', lead: ['9...8...7...6...', '7.....4.........', '10..9...8...7...', '6...8...7.......'], wave: 'triangle' },

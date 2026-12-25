@@ -56,6 +56,7 @@ The first time, a sheet of lined paper asks what you fear more, death or taxes. 
 - **Hill Trouble**: right drives and leans forward, left reverses and leans back. The hills differ each time.
 - **F1**: four circuits, each also mirrored.
 - **The penalty and the ring** start anywhere along their row. After you score you slide on your knees to the end of the pitch.
+- **The piano**: a world of its own where the floor makes sounds, with a minigame that is basically Piano Tiles, played with A S D and F G H. The tune varies: Für Elise and a few others. Falling at a set speed was too difficult, so the tiles only move as you play. You can make as many mistakes as you like, there is a progress indicator, and you must finish before a timer runs out. Dave wears a name tag, so that people know who he is.
 - **Typing jobs** belong to the office most of all, and what you type fits the program on the screen.
 
 ## Words

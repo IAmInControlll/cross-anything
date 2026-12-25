@@ -139,6 +139,7 @@ The contract is at the top of `js/minigame.js`. One file per game in `js/games/`
 
 - Every game opens with a card (`js/brief.js`): name, goal and keys, for 4 seconds, or until Enter. **While it is up, `update` runs with almost no time and no keys**, so the first frame has to look right.
 - Setting `done` leaves the game. `done.dead` is a cause of death, and it ends the run. Hill Trouble (`hill`) and The Way Out (`dark`) do this. The rocket calls `perish('space')` itself.
+- `silent: true` on a game turns the music off while it is played (the recital makes its own), and `quiet: true` leaves the music of the world on.
 - Games start from an arcade cabinet, unless they have a `place`. Those start at their row in a world. The penalty is on the football pitch.
 - The rocket is `js/mission.js`, which is not in the list of games but uses the same card. Typing jobs (`js/work.js`) are not minigames and have no card.
 
@@ -178,7 +179,7 @@ A frame over 50 ms in `node tools/powers.js` or a number above 0 under "new shad
 
 ## Sound and music
 
-All sound is made with Web Audio in `js/fx.js`. `sfx.crunch()` plays at full volume; `sfxAt(pos).crunch()` fades with distance and more once it is behind you, so **use that for anything in the world**. Other files add sounds with `addSfx`. Music is a short score per world in `TRACKS`, found by the name of the world, or by `track` if the theme has one. A world without a score is silent, as the backrooms are on purpose.
+All sound is made with Web Audio in `js/fx.js`. `sfx.crunch()` plays at full volume; `sfxAt(pos).crunch()` fades with distance and more once it is behind you, so **use that for anything in the world**. Other files add sounds with `addSfx`. The same sound twice within 40 ms is played once, so a chord has to be one call, and keys that can be pressed together need a sound each (`note0` to `note5` in `js/piano.js`). Music is a short score per world in `TRACKS`, found by the name of the world, or by `track` if the theme has one. A world without a score is silent, as the backrooms are on purpose.
 
 ## What is saved
 

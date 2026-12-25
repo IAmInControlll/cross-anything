@@ -16,6 +16,7 @@ import { BACK_DEATHS, carried } from './backrooms.js';
 import { DEATHS as AIR_DEATHS } from './airport.js';
 import { DEATHS as FLAT_DEATHS } from './flatpakk.js';
 import { NIGHT_DEATHS } from './nightdata.js';
+import { PIANO_DEATHS } from './pianodata.js';
 import { count, visit } from './record.js';
 import { pushStatue } from './combos.js';
 
@@ -32,7 +33,7 @@ export const STYLES = [
 ];
 
 const SINKS = new Set(['water', 'lava', 'sauce', 'drain', 'bags', 'dark']); // deaths where you go under
-const GROUND_DUST = { cheese: 0xf6d58a, grass: 0xb9b48a, concrete: 0xcfccc4, rock: 0x7a6a62, moon: 0xb8b8c8, skate: 0xd8d2c4, carpet: 0xf3dcd8, playfield: 0xb9c6cc, officecarpet: 0x9aaeb2, lino: 0xe8e6da, dampcarpet: 0xcdbf90, terrazzo: 0xe4e6e4, pine: 0xe6cfa8 };
+const GROUND_DUST = { cheese: 0xf6d58a, grass: 0xb9b48a, concrete: 0xcfccc4, rock: 0x7a6a62, moon: 0xb8b8c8, skate: 0xd8d2c4, carpet: 0xf3dcd8, playfield: 0xb9c6cc, officecarpet: 0x9aaeb2, lino: 0xe8e6da, dampcarpet: 0xcdbf90, terrazzo: 0xe4e6e4, pine: 0xe6cfa8, lacquer: 0xf3ead8 };
 
 const DEATHS = {
   car: ['SPLAT', 'ROADKILL', 'BONK', 'YOU GOT HONKED'],
@@ -47,7 +48,7 @@ const DEATHS = {
   asteroid: ['LOST IN SPACE', 'HIT BY A SPACE ROCK'],
   skater: ['WIPEOUT', 'BAILED', 'PAVEMENT TESTED'], scooter: ['SCOOTED', 'SHIN FIRST'], board: ['BAILED', 'TWO LEFT FEET'], sweeper: ['SWEPT UP', 'SPOTLESS'],
   ...WED_DEATHS, ...NIGHT_DEATHS,
-  ...WED_DEATHS, ...BACK_DEATHS, ...AIR_DEATHS, ...FLAT_DEATHS,
+  ...WED_DEATHS, ...BACK_DEATHS, ...AIR_DEATHS, ...FLAT_DEATHS, ...PIANO_DEATHS,
   chair: ['LET GO', 'RESTRUCTURED', 'OUT OF OFFICE'], copier: ['COPIED', 'PAPER JAM', 'DOUBLE SIDED'], mail: ['RETURN TO SENDER', 'SIGNED FOR'], cooler: ['WATERED DOWN', 'HYDRATED'], meeting: ['MINUTED', 'THIS COULD HAVE BEEN AN EMAIL'],
   trolley: ['TROLLEYED', 'CLEAN UP ON LANE 4'], stack: ['PLEASE RETURN YOUR TROLLEY', 'STACKED'], pallet: ['DELIVERED', 'THIS WAY UP'], scrubber: ['MOPPED UP', 'SQUEAKY CLEAN'], scan: ['SOLD', 'NO REFUNDS', 'CHECKED OUT'],
 };

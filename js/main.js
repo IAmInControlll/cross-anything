@@ -508,7 +508,7 @@ function frame(now) {
   if (live || !G.running) G.time += dt;
   tickSurfaces(G.time);
   const over = G.running && G.player?.dead; audio.hush = !!(over && G.player.shown);
-  if (G.world && G.player) updateMusic(over ? 'DEATH' : G.mission && !G.mini?.quiet ? 'MISSION' : G.running ? (G.world.theme(laneOf(G.player.pos.z)).track ?? G.world.theme(laneOf(G.player.pos.z)).name) : 'ROADS', { heat: G.player.has('fury') || C.combo >= 10 ? 2 : C.combo >= 4 ? 1 : 0, slow: (G.slow?.t ?? 0) > 0, quiet: !live, fade: 1 - (G.running ? G.calm ?? 0 : 0) });
+  if (G.world && G.player) updateMusic(over ? 'DEATH' : G.mini?.silent ? '' : G.mission && !G.mini?.quiet ? 'MISSION' : G.running ? (G.world.theme(laneOf(G.player.pos.z)).track ?? G.world.theme(laneOf(G.player.pos.z)).name) : 'ROADS', { heat: G.player.has('fury') || C.combo >= 10 ? 2 : C.combo >= 4 ? 1 : 0, slow: (G.slow?.t ?? 0) > 0, quiet: !live, fade: 1 - (G.running ? G.calm ?? 0 : 0) });
   humFrame();
 
   if (live) {

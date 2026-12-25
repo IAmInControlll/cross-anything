@@ -16,9 +16,10 @@ import { openBrief, tickBrief, closeBrief } from './brief.js';
 // (it sits high above the lanes at ctx.base). Set done to leave.
 // dead: you died in there, and that ends the run. It is the cause, for the titles in player.js and the notice in obituary.js.
 // title and goal (what to do, in one sentence) go on the opening card with the controls; what create() returns can replace them.
-// While the card is up, update() is called with almost no time and no keys, so the scene should look right straight away. Keys use KeyboardEvent.key, letters in lower case.
+// While the card is up, update() is called with almost no time and no keys, so the scene should look right straight away.
+// quiet: the music of the world goes on instead of the arcade tune. silent: no music at all. Keys use KeyboardEvent.key, letters in lower case.
 const GAMES = [];
-export const ready = Promise.all(['fight', 'penalty', 'lap', 'climb', 'ring', 'exit', 'bag', 'chair', 'operation', 'parking'].map(name => import(`./games/${name}.js`).then(async m => {
+export const ready = Promise.all(['fight', 'penalty', 'lap', 'climb', 'ring', 'exit', 'bag', 'chair', 'operation', 'parking', 'piano'].map(name => import(`./games/${name}.js`).then(async m => {
   const g = m.default; GAMES.push(g);
   while (!G.compile) await new Promise(r => setTimeout(r, 100));
   let o; while (g.warm && !(o = inSlices(() => g.warm(), 7))) await new Promise(r => setTimeout(r, 8));
@@ -65,7 +66,7 @@ export function arcadeFor(i) {
 const $ = id => document.getElementById(id);
 let S = null;
 const taps = new Set(); // so a tap shorter than one frame still counts
-addEventListener('keydown', e => { if (S && !e.repeat) taps.add(e.key.length === 1 ? e.key.toLowerCase() : e.key); });
+addEventListener('keydown', e => { if (S && !e.repeat && !G.userPaused) taps.add(e.key.length === 1 ? e.key.toLowerCase() : e.key); });
 const whiteout = () => { const f = $('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); };
 export function startGame(game, onDone) {
   const p = G.player, base = new THREE.Vector3(p.pos.x, 420, p.pos.z), root = new THREE.Group(); root.position.copy(base); G.scene.add(root);

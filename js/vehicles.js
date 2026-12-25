@@ -5,6 +5,7 @@ import { MATTE, GLOSS, PAINT, GLASS, LAMP, ADS, at, size, group, ball, tube, blo
 import { OFFICE_PROPS } from './office.js';
 import { MARKET_PROPS } from './market.js';
 import { AIRPORT_PROPS } from './airport.js';
+import { PIANO_PROPS } from './piano.js';
 import { FLATPAKK_PROPS } from './flatpakk.js';
 import { WARD_PROPS, NIGHT_PROPS } from './nightprops.js';
 
@@ -18,6 +19,8 @@ const PAINTS = [0xc8c8cc, 0x55595f, 0xe8e8e6, 0x1a1a1e, 0x6a1a1e, 0x1f3a66, 0xc8
 // models are built in order, so every body type and advert gets a turn before anything repeats
 const turns = {};
 const next = (key, list) => list[(turns[key] = (turns[key] ?? -1) + 1) % list.length];
+// true for this share of them, but always the same ones: what a car carries can make it longer, and in "Beat my life" both players need the same traffic
+const someOf = (key, share) => { const n = turns[key] = (turns[key] ?? -1) + 1; return Math.floor((n + 1) * share) > Math.floor(n * share); };
 const flip = m => { m.rotation.x = Math.PI / 2; return m; };
 
 function wheels(g, xs, r, zHalf, { w = 0.24, y = r, arch = 0 } = {}) {
@@ -72,7 +75,7 @@ const CARS = {
       ])();
     } },
   van: { body: [[-1.95, 0.38], [1.9, 0.38], [1.97, 0.78], [1.72, 1.02], [1.22, 1.96], [-1.95, 1.98]], ax: [-1.25, 1.2], r: 0.35, wid: 1.68, h: 2, belt: 1, curve: 0.12, windows: [[[0.5, 1.12], [1.5, 1.12], [1.12, 1.72], [0.5, 1.72]]], screen: [[1.62, 1.1], [1.7, 1.12], [1.33, 1.82], [1.24, 1.8]],
-    extra(g) { advert(g, 2.1, 1.05, -0.75, 1.32, 0.845); if (Math.random() < 0.5) g.add(at(LOADS.ladder(), -0.4, 1.98, 0)); } },
+    extra(g) { advert(g, 2.1, 1.05, -0.75, 1.32, 0.845); if (someOf('van ladder', 0.5)) g.add(at(LOADS.ladder(), -0.4, 1.98, 0)); } },
   camper: { body: [[-1.9, 0.38], [1.82, 0.38], [1.92, 0.9], [1.72, 1.1], [1.52, 1.86], [-1.85, 1.9]], ax: [-1.2, 1.2], r: 0.35, wid: 1.68, h: 1.98, belt: 1.08, curve: 0.2, round: true, bumper: CHROME, windows: [[[0.85, 1.18], [1.5, 1.18], [1.4, 1.66], [0.85, 1.66]], [[-0.1, 1.18], [0.7, 1.18], [0.7, 1.66], [-0.1, 1.66]], [[-1.6, 1.18], [-0.25, 1.18], [-0.25, 1.66], [-1.6, 1.66]]], screen: [[1.7, 1.14], [1.77, 1.16], [1.6, 1.7], [1.53, 1.7]],
     extra(g) { g.add(at(slab(3.5, 0.24, 1.7, 0xeee7d6, PAINT), -0.03, 1.0, 0), at(slab(2.4, 0.16, 1.3, 0xeee7d6, PAINT), -0.3, 1.97, 0), at(size(ball(1, 0xd8a03a, GLOSS, 14, 6), 1.3, 0.05, 0.26), -0.2, 2.12, 0.2)); } },
   threewheeler: { body: [[-1.45, 0.32], [0.9, 0.32], [1.42, 0.42], [1.4, 0.6], [0.8, 0.84], [-1.4, 0.9], [-1.5, 0.6]], cabin: [[0.84, 0.82], [0.3, 1.38], [-1.05, 1.42], [-1.36, 0.88]], ax: [-0.95, 0.92], r: 0.3, wid: 1.4, h: 1.45, curve: 0.18 },
@@ -86,7 +89,7 @@ function car(kind, col, { bare = false, wheeled = true } = {}) {
     g.add(shell(s.cabin, w, 0, GLASS, 0.05, 0.1), at(shell([[c[0] - 0.08, -0.03], [b[0] + 0.05, -0.03], [b[0] - 0.02, 0.05], [c[0], 0.05]], w + 0.02, roof, PAINT, 0.04, 0.05), 0, b[1] + 0.02, 0));
     for (const x of s.posts ?? [-0.2]) g.add(at(block(0.08, b[1] - a[1], w + 0.015, col, PAINT), x, (b[1] + a[1]) / 2 + 0.02, 0));
     for (const z of [-1, 1]) g.add(at(slab(0.1, 0.12, 0.18, col, PAINT, 0.03), a[0] - 0.2, a[1] + 0.12, z * (wid / 2 + 0.04)));
-    if (!bare && s.load && Math.random() < s.load) g.add(at(LOADS[next('load', Object.keys(LOADS))](), (b[0] + c[0]) / 2, b[1] + 0.05, 0));
+    if (!bare && s.load && someOf('loaded ' + kind, s.load)) g.add(at(LOADS[next('load', Object.keys(LOADS))](), (b[0] + c[0]) / 2, b[1] + 0.05, 0));
   }
   for (const w of s.windows ?? []) g.add(shell(w, wid + 0.02, 0, GLASS, 0, 0.06));
   if (s.screen) g.add(shell(s.screen, wid - 0.25, 0, GLASS, 0.02, 0.03));
@@ -392,7 +395,7 @@ const PROPS = {
   garlic() { const g = new THREE.Group(); for (let i = 0; i < 6; i++) { const a = i * 1.047; g.add(at(size(ball(0.26, i % 2 ? 0xe9e0d2 : 0xdccfc6, MATTE, 8, 6), 0.8, 1.15, 0.8), Math.cos(a) * 0.17, 0.3, Math.sin(a) * 0.17)); } g.add(at(cone(0.13, 0.5, 0xd8cbb4), 0, 0.72, 0, 0, 0, -0.12)); return { g, hx: 0.4, hy: 0.45 }; },
   chunk() { const g = new THREE.Group(); g.add(at(shell([[-0.5, 0], [0.5, 0], [0.5, 0.42], [-0.45, 0.62]], 0.55, 0xe6bf5a, MATTE, 0.04, 0.05), 0, 0.03, 0)); for (const [x, y, r] of [[-0.2, 0.3, 0.1], [0.15, 0.22, 0.07], [0.3, 0.36, 0.05], [-0.02, 0.47, 0.05]]) g.add(at(flip(tube(r, r, 0.57, 0xb8882c, MATTE, 10)), x, y, 0)); return { g, hx: 0.52, hy: 0.33 }; },
 };
-Object.assign(PROPS, OFFICE_PROPS, MARKET_PROPS, AIRPORT_PROPS, FLATPAKK_PROPS, WARD_PROPS, NIGHT_PROPS);
+Object.assign(PROPS, OFFICE_PROPS, MARKET_PROPS, AIRPORT_PROPS, FLATPAKK_PROPS, WARD_PROPS, NIGHT_PROPS, PIANO_PROPS);
 export const PROP_SETS = {
   suburb: ['hydrant', 'mailbox', 'trash', 'cone', 'barrel', 'bench', 'gnome', 'planter', 'wheelbarrow'],
   country: ['mailbox', 'bench', 'cone', 'barrel', 'hay', 'scarecrow', 'churn', 'wheelbarrow'],
